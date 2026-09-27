@@ -11,10 +11,6 @@ import android.os.Process
 import android.telephony.CarrierConfigManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
-import android.telephony.ims.ImsMmTelManager
-import android.telephony.ims.ProvisioningManager
-import android.telephony.ims.feature.MmTelFeature
-import android.telephony.ims.stub.ImsRegistrationImplBase
 import android.util.Log
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.reflect.InvocationTargetException
@@ -402,14 +398,18 @@ class BrokerInstrumentation : Instrumentation() {
         setWifiCallingSubscriptionProperties(subId)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
-                val ims = ImsMmTelManager.createForSubscriptionId(subId)
-                invokeBoolean(ims, "setVoWiFiSettingEnabled", true)
-                invokeBoolean(ims, "setVoWiFiRoamingSettingEnabled", true)
-                runCatching { ims.setVoWiFiModeSetting(WFC_MODE_WIFI_PREFERRED) }
-                runCatching { ims.setVoWiFiRoamingModeSetting(WFC_MODE_WIFI_PREFERRED) }
-                Log.d(TAG, "Enabled VoWiFi user setting via ImsMmTelManager for sub $subId")
+                val imsClass = Class.forName("android.telephony.ims.ImsMmTelManager")
+                val ims = imsClass.getMethod("createForSubscriptionId", Int::class.javaPrimitiveType)
+                    .invoke(null, subId)
+                if (ims != null) {
+                    invokeBoolean(ims, "setVoWiFiSettingEnabled", true)
+                    invokeBoolean(ims, "setVoWiFiRoamingSettingEnabled", true)
+                    invokeInt(ims, "setVoWiFiModeSetting", WFC_MODE_WIFI_PREFERRED)
+                    invokeInt(ims, "setVoWiFiRoamingModeSetting", WFC_MODE_WIFI_PREFERRED)
+                    Log.d(TAG, "Enabled VoWiFi user setting via ImsMmTelManager for sub $subId")
+                }
             } catch (e: Exception) {
-                Log.e(TAG, "ImsMmTelManager VoWiFi enable failed for sub $subId", e)
+                Log.e(TAG, "ImsMmTelManager VoWiFi enable failed for sub $subId", unwrap(e))
             }
         }
         try {
@@ -430,15 +430,21 @@ class BrokerInstrumentation : Instrumentation() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
-                val provisioning = ProvisioningManager.createForSubscriptionId(subId)
-                provisioning.setProvisioningStatusForCapability(
-                    MmTelFeature.MmTelCapabilities.CAPABILITY_TYPE_VOICE,
-                    ImsRegistrationImplBase.REGISTRATION_TECH_IWLAN,
-                    true,
-                )
+                val provisioningClass = Class.forName("android.telephony.ims.ProvisioningManager")
+                val provisioning = provisioningClass.getMethod(
+                    "createForSubscriptionId",
+                    Int::class.javaPrimitiveType,
+                ).invoke(null, subId)
+                // CAPABILITY_TYPE_VOICE = 1, REGISTRATION_TECH_IWLAN = 1
+                provisioningClass.getMethod(
+                    "setProvisioningStatusForCapability",
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                ).invoke(provisioning, 1, 1, true)
                 Log.d(TAG, "Marked IWLAN voice provisioned for sub $subId")
             } catch (e: Exception) {
-                Log.e(TAG, "ProvisioningManager IWLAN provision failed for sub $subId", e)
+                Log.e(TAG, "ProvisioningManager IWLAN provision failed for sub $subId", unwrap(e))
             }
         }
     }
@@ -462,6 +468,14 @@ class BrokerInstrumentation : Instrumentation() {
     }
 
     private fun invokeBoolean(target: Any, methodName: String, value: Boolean) {
+        invokeOneArg(target, methodName, value)
+    }
+
+    private fun invokeInt(target: Any, methodName: String, value: Int) {
+        invokeOneArg(target, methodName, value)
+    }
+
+    private fun invokeOneArg(target: Any, methodName: String, value: Any) {
         val method = findMethod(target, methodName, paramCount = 1)
         if (method == null) {
             Log.w(TAG, "Method $methodName not found on ${target.javaClass.name}")
