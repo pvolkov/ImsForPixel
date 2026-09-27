@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -118,6 +119,7 @@ fun SimStatusOverview(
                     imsLabel = card.imsLabel,
                     imsTone = card.imsTone,
                     features = card.features,
+                    wfcUser = card.wfcUser,
                     applyError = card.error,
                     onOpenSettings = { openSimSettings(slot) },
                 )
@@ -134,6 +136,7 @@ fun SimStatusOverview(
                             imsLabel = card.imsLabel,
                             imsTone = card.imsTone,
                             features = card.features,
+                            wfcUser = card.wfcUser,
                             applyError = card.error,
                             selected = selectedSlot == slot,
                             onSelect = { onSlotSelected(slot) },
@@ -180,6 +183,7 @@ private data class SlotCard(
     val imsLabel: String,
     val imsTone: StatusTone,
     val features: SlotStatus.CarrierFeatures,
+    val wfcUser: SlotStatus.UserSetting,
     val error: String?,
     val needsReapply: Boolean,
 )
@@ -192,6 +196,7 @@ private fun loadSlotCard(context: Context, slot: Int): SlotCard {
         imsLabel = SlotStatus.imsStatusLabel(context, slot),
         imsTone = imsStateTone(state),
         features = SlotStatus.features(context, slot),
+        wfcUser = SlotStatus.wfcUserSetting(context, slot),
         error = SlotStatus.applyError(context, slot),
         needsReapply = SlotStatus.needsReapply(context, slot),
     )
@@ -209,6 +214,7 @@ private fun SimStatusTile(
     imsLabel: String,
     imsTone: StatusTone,
     features: SlotStatus.CarrierFeatures,
+    wfcUser: SlotStatus.UserSetting,
     applyError: String?,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -284,7 +290,8 @@ private fun SimStatusTile(
             StatusChip(label = imsLabel, tone = imsTone)
             Spacer(modifier = Modifier.height(8.dp))
             FeatureLine(stringResource(R.string.feature_volte), features.readable, features.volte)
-            FeatureLine(stringResource(R.string.feature_vowifi), features.readable, features.vowifi)
+            FeatureLine(stringResource(R.string.feature_vowifi_short), features.readable, features.vowifi)
+            UserSettingLine(stringResource(R.string.feature_wfc_user), wfcUser)
             FeatureLine(stringResource(R.string.feature_vonr), features.readable, features.vonr)
             if (!applyError.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -300,6 +307,21 @@ private fun SimStatusTile(
 }
 
 @Composable
+private fun UserSettingLine(name: String, setting: SlotStatus.UserSetting) {
+    val value = when (setting) {
+        SlotStatus.UserSetting.On -> stringResource(R.string.feature_user_on)
+        SlotStatus.UserSetting.Off -> stringResource(R.string.feature_user_off)
+        SlotStatus.UserSetting.Unknown -> stringResource(R.string.feature_unknown)
+    }
+    val valueColor = when (setting) {
+        SlotStatus.UserSetting.On -> MaterialTheme.colorScheme.primary
+        SlotStatus.UserSetting.Off -> MaterialTheme.colorScheme.onSurface
+        SlotStatus.UserSetting.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    LabeledValue(name, value, valueColor)
+}
+
+@Composable
 private fun FeatureLine(name: String, readable: Boolean, enabled: Boolean) {
     val value = when {
         !readable -> stringResource(R.string.feature_unknown)
@@ -311,6 +333,11 @@ private fun FeatureLine(name: String, readable: Boolean, enabled: Boolean) {
         enabled -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.error
     }
+    LabeledValue(name, value, valueColor)
+}
+
+@Composable
+private fun LabeledValue(name: String, value: String, valueColor: Color) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

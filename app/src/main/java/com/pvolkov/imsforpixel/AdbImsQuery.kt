@@ -34,6 +34,14 @@ object AdbImsQuery {
                     val isImsRegistered = parts[2].trim().toBoolean()
                     val transport = SlotStatus.ImsTransport.fromToken(parts.getOrNull(3))
                     SlotStatus.writeImsStatus(context, slot, isImsRegistered, transport)
+                    parts.getOrNull(4)?.let { token ->
+                        val enabled = when (token.trim().lowercase()) {
+                            "true" -> true
+                            "false" -> false
+                            else -> null
+                        }
+                        SlotStatus.writeWfcUserSetting(context, slot, enabled)
+                    }
                     parsed = true
                     Log.d(TAG, "Updated slot $slot IMS status: $isImsRegistered $transport")
                 }

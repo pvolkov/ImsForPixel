@@ -114,6 +114,26 @@ class SlotStatusLogicTest {
     }
 
     @Test
+    fun wfcUserOnAfterBoot() {
+        val setting = SlotStatusLogic.readUserSetting(
+            fileLastModified = 2_000L,
+            content = "true",
+            bootTimeMillis = 1_000L,
+        )
+        assertEquals(SlotStatus.UserSetting.On, setting)
+    }
+
+    @Test
+    fun wfcUserUnknownWhenOlderThanBoot() {
+        val setting = SlotStatusLogic.readUserSetting(
+            fileLastModified = 500L,
+            content = "false",
+            bootTimeMillis = 1_000L,
+        )
+        assertEquals(SlotStatus.UserSetting.Unknown, setting)
+    }
+
+    @Test
     fun configUsesHeuristicWhenNoSentinel() {
         val applied = SlotStatusLogic.isConfigApplied(
             liveAvailable = true,

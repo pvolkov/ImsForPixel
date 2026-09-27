@@ -34,6 +34,21 @@ object SlotStatusLogic {
         return ImsReading(state, transport)
     }
 
+    fun readUserSetting(
+        fileLastModified: Long?,
+        content: String?,
+        bootTimeMillis: Long,
+    ): SlotStatus.UserSetting {
+        if (fileLastModified == null || fileLastModified < bootTimeMillis) {
+            return SlotStatus.UserSetting.Unknown
+        }
+        return when (content?.trim()?.lowercase()) {
+            "true" -> SlotStatus.UserSetting.On
+            "false" -> SlotStatus.UserSetting.Off
+            else -> SlotStatus.UserSetting.Unknown
+        }
+    }
+
     /** Maps `ImsRegistrationImplBase` registration-tech values. */
     fun transportFromTech(tech: Int?): SlotStatus.ImsTransport = when (tech) {
         0 -> SlotStatus.ImsTransport.Lte

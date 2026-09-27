@@ -10,6 +10,21 @@ object ImsRegistration {
 
     fun isRegistered(subId: Int): Boolean = status(subId).registered
 
+    /** User Wi‑Fi calling toggle for this subscription. Null when the privileged API is unavailable. */
+    fun wifiCallingEnabled(subId: Int): Boolean? {
+        val telephony = telephonyService() ?: return null
+        val clazz = Class.forName("com.android.internal.telephony.ITelephony")
+        for (name in listOf("isVoWiFiSettingEnabled", "isWifiCallingEnabled")) {
+            try {
+                val method = clazz.getMethod(name, Int::class.javaPrimitiveType)
+                method.isAccessible = true
+                return method.invoke(telephony, subId) as Boolean
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
     fun status(subId: Int): Status {
         val registered = invokeRegistered(subId)
         if (!registered) return Status(false, SlotStatus.ImsTransport.Unknown)

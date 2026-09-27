@@ -14,6 +14,13 @@ object SlotStatus {
         Unknown,
     }
 
+    /** SIM user toggle for Wi‑Fi calling, not the carrier-config bool. */
+    enum class UserSetting {
+        Unknown,
+        On,
+        Off,
+    }
+
     enum class ImsTransport {
         Unknown,
         Lte,
@@ -169,6 +176,32 @@ object SlotStatus {
         writeFlag(context, configFileName(slotIndex), applied)
     }
 
+    fun wfcUserSetting(context: Context, slotIndex: Int): UserSetting {
+        val file = java.io.File(context.filesDir, wfcUserFileName(slotIndex))
+        val content = try {
+            if (file.exists()) file.readText() else null
+        } catch (_: Exception) {
+            null
+        }
+        return SlotStatusLogic.readUserSetting(
+            fileLastModified = if (file.exists()) file.lastModified() else null,
+            content = content,
+            bootTimeMillis = bootTimeMillis(),
+        )
+    }
+
+    fun writeWfcUserSetting(context: Context, slotIndex: Int, enabled: Boolean?) {
+        val body = when (enabled) {
+            true -> "true"
+            false -> "false"
+            null -> "unknown"
+        }
+        try {
+            java.io.File(context.filesDir, wfcUserFileName(slotIndex)).writeText(body)
+        } catch (_: Exception) {
+        }
+    }
+
     fun writeImsStatus(context: Context, slotIndex: Int, registered: Boolean, transport: ImsTransport) {
         val body = if (!registered) {
             "false"
@@ -224,6 +257,8 @@ object SlotStatus {
     private fun configFileName(slotIndex: Int) = "config_applied_$slotIndex.txt"
 
     private fun imsFileName(slotIndex: Int) = "ims_status_$slotIndex.txt"
+
+    private fun wfcUserFileName(slotIndex: Int) = "wfc_user_$slotIndex.txt"
 
     private fun applyErrorFileName(slotIndex: Int) = "apply_error_$slotIndex.txt"
 

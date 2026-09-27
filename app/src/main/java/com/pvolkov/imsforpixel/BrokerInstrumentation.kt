@@ -376,6 +376,11 @@ class BrokerInstrumentation : Instrumentation() {
                 Log.d(TAG, "Poll $pollsLeft: SIM slot $slotIndex IMS Registered: $isImsRegistered ${ims.transport}")
 
                 SlotStatus.writeImsStatus(context, slotIndex, isImsRegistered, ims.transport)
+                SlotStatus.writeWfcUserSetting(
+                    context,
+                    slotIndex,
+                    ImsRegistration.wifiCallingEnabled(subId),
+                )
 
                 if (!isImsRegistered) {
                     allRegistered = false

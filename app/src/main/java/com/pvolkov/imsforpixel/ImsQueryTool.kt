@@ -22,9 +22,14 @@ object ImsQueryTool {
                 val subId = getSubIdMethod.invoke(isubService, slot) as? Int ?: -1
                 if (subId != -1) {
                     val status = ImsRegistration.status(subId)
-                    println("RESULT:$slot:${status.registered}:${status.transport.token()}")
+                    val wfc = when (ImsRegistration.wifiCallingEnabled(subId)) {
+                        true -> "true"
+                        false -> "false"
+                        null -> "unknown"
+                    }
+                    println("RESULT:$slot:${status.registered}:${status.transport.token()}:$wfc")
                 } else {
-                    println("RESULT:$slot:false:unknown")
+                    println("RESULT:$slot:false:unknown:unknown")
                 }
             }
         } catch (e: Exception) {

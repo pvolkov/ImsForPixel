@@ -82,6 +82,7 @@ object DiagnosticsCollector {
             } else {
                 items += featureItem(context, carrier, R.string.feature_volte, features.volte)
                 items += featureItem(context, carrier, R.string.feature_vowifi, features.vowifi)
+                items += wfcUserItem(context, carrier, slot)
                 items += featureItem(context, carrier, R.string.feature_vonr, features.vonr)
             }
             SlotStatus.applyError(context, slot)?.let { error ->
@@ -105,6 +106,25 @@ object DiagnosticsCollector {
         }
 
         return items
+    }
+
+    private fun wfcUserItem(context: Context, carrier: String, slot: Int): DiagnosticItem {
+        val setting = SlotStatus.wfcUserSetting(context, slot)
+        val detail = when (setting) {
+            SlotStatus.UserSetting.On -> context.getString(R.string.feature_user_on)
+            SlotStatus.UserSetting.Off -> context.getString(R.string.feature_user_off)
+            SlotStatus.UserSetting.Unknown -> context.getString(R.string.feature_unknown)
+        }
+        return DiagnosticItem(
+            label = context.getString(
+                R.string.diag_feature_slot,
+                context.getString(R.string.feature_wfc_user_diag),
+                carrier,
+            ),
+            passed = setting == SlotStatus.UserSetting.On,
+            detail = detail,
+            warning = setting != SlotStatus.UserSetting.On,
+        )
     }
 
     private fun featureItem(

@@ -86,6 +86,11 @@
     <string name="ims_unknown_short">IMS: нет данных</string>
     <string name="feature_volte">VoLTE</string>
     <string name="feature_vowifi">Звонки по Wi‑Fi</string>
+    <string name="feature_vowifi_short">VoWiFi</string>
+    <string name="feature_wfc_user">в SIM</string>
+    <string name="feature_wfc_user_diag">VoWiFi в настройках</string>
+    <string name="feature_user_on">вкл</string>
+    <string name="feature_user_off">выкл</string>
     <string name="feature_vonr">VoNR</string>
     <string name="feature_on">есть</string>
     <string name="feature_off">нет</string>
