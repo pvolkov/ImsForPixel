@@ -21,9 +21,10 @@ object ImsQueryTool {
             for (slot in 0..1) {
                 val subId = getSubIdMethod.invoke(isubService, slot) as? Int ?: -1
                 if (subId != -1) {
-                    println("RESULT:$slot:${ImsRegistration.isRegistered(subId)}")
+                    val status = ImsRegistration.status(subId)
+                    println("RESULT:$slot:${status.registered}:${status.transport.token()}")
                 } else {
-                    println("RESULT:$slot:false")
+                    println("RESULT:$slot:false:unknown")
                 }
             }
         } catch (e: Exception) {

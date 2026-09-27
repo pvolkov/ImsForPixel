@@ -69,22 +69,33 @@ object DiagnosticsCollector {
 
         for (slot in SlotStatus.presentSlots(context)) {
             val carrier = CarrierInfo.getCarrierLabel(context, slot)
+            val features = SlotStatus.features(context, slot)
             val configApplied = SlotStatus.isConfigApplied(context, slot)
             val ims = SlotStatus.imsState(context, slot)
-            items += DiagnosticItem(
-                label = context.getString(R.string.diag_config_slot, carrier),
-                passed = configApplied,
-                detail = if (configApplied) {
-                    context.getString(R.string.diag_config_applied)
-                } else {
-                    context.getString(R.string.diag_config_default)
-                },
-            )
+            if (!features.readable) {
+                items += DiagnosticItem(
+                    label = context.getString(R.string.diag_config_slot, carrier),
+                    passed = false,
+                    detail = context.getString(R.string.feature_unknown),
+                    warning = true,
+                )
+            } else {
+                items += featureItem(context, carrier, R.string.feature_volte, features.volte)
+                items += featureItem(context, carrier, R.string.feature_vowifi, features.vowifi)
+                items += featureItem(context, carrier, R.string.feature_vonr, features.vonr)
+            }
+            SlotStatus.applyError(context, slot)?.let { error ->
+                items += DiagnosticItem(
+                    label = context.getString(R.string.diag_apply_error, carrier),
+                    passed = false,
+                    detail = error,
+                )
+            }
             items += DiagnosticItem(
                 label = context.getString(R.string.diag_ims_slot, carrier),
                 passed = ims == SlotStatus.ImsState.Registered,
                 detail = when (ims) {
-                    SlotStatus.ImsState.Registered -> context.getString(R.string.diag_ims_ok)
+                    SlotStatus.ImsState.Registered -> SlotStatus.imsStatusLabel(context, slot)
                     SlotStatus.ImsState.Unknown -> context.getString(R.string.diag_ims_stale)
                     SlotStatus.ImsState.NotRegistered -> context.getString(R.string.diag_ims_fail)
                 },
@@ -94,6 +105,19 @@ object DiagnosticsCollector {
         }
 
         return items
+    }
+
+    private fun featureItem(
+        context: Context,
+        carrier: String,
+        featureName: Int,
+        enabled: Boolean,
+    ): DiagnosticItem {
+        return DiagnosticItem(
+            label = context.getString(R.string.diag_feature_slot, context.getString(featureName), carrier),
+            passed = enabled,
+            detail = context.getString(if (enabled) R.string.feature_on else R.string.feature_off),
+        )
     }
 
     fun buildReport(

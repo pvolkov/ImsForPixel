@@ -14,6 +14,40 @@ object SlotStatus {
         Unknown,
     }
 
+    enum class ImsTransport {
+        Unknown,
+        Lte,
+        Nr,
+        Wifi,
+        Cellular,
+        ;
+
+        fun token(): String = when (this) {
+            Unknown -> "unknown"
+            Lte -> "lte"
+            Nr -> "nr"
+            Wifi -> "wifi"
+            Cellular -> "cellular"
+        }
+
+        companion object {
+            fun fromToken(raw: String?): ImsTransport = when (raw?.trim()?.lowercase()) {
+                "lte" -> Lte
+                "nr" -> Nr
+                "wifi" -> Wifi
+                "cellular" -> Cellular
+                else -> Unknown
+            }
+        }
+    }
+
+    data class CarrierFeatures(
+        val readable: Boolean,
+        val volte: Boolean,
+        val vowifi: Boolean,
+        val vonr: Boolean,
+    )
+
     fun bootTimeMillis(): Long = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
     fun isConfigApplied(context: Context, slotIndex: Int): Boolean {
@@ -50,6 +84,28 @@ object SlotStatus {
         )
     }
 
+    fun needsReapply(context: Context, slotIndex: Int): Boolean {
+        if (!readFlag(context, configFileName(slotIndex))) return false
+        return !isConfigApplied(context, slotIndex)
+    }
+
+    fun features(context: Context, slotIndex: Int): CarrierFeatures {
+        val config = carrierConfigForSlot(context, slotIndex)
+            ?: return CarrierFeatures(readable = false, volte = false, vowifi = false, vonr = false)
+        val readable = config.containsKey("carrier_volte_available_bool") ||
+            config.containsKey("carrier_wfc_ims_available_bool") ||
+            config.containsKey("vonr_enabled_bool")
+        if (!readable) {
+            return CarrierFeatures(readable = false, volte = false, vowifi = false, vonr = false)
+        }
+        return CarrierFeatures(
+            readable = true,
+            volte = config.getBoolean("carrier_volte_available_bool", false),
+            vowifi = config.getBoolean("carrier_wfc_ims_available_bool", false),
+            vonr = config.getBoolean("vonr_enabled_bool", false),
+        )
+    }
+
     fun presentSlots(context: Context): List<Int> {
         val detected = mutableListOf<Int>()
         var permissionDenied = false
@@ -78,26 +134,76 @@ object SlotStatus {
         }
     }
 
-    fun imsState(context: Context, slotIndex: Int): ImsState {
+    fun imsState(context: Context, slotIndex: Int): ImsState = imsReading(context, slotIndex).state
+
+    fun imsReading(context: Context, slotIndex: Int): SlotStatusLogic.ImsReading {
         val file = java.io.File(context.filesDir, imsFileName(slotIndex))
         val content = try {
             if (file.exists()) file.readText() else null
         } catch (_: Exception) {
             null
         }
-        return SlotStatusLogic.imsState(
+        return SlotStatusLogic.readIms(
             fileLastModified = if (file.exists()) file.lastModified() else null,
             content = content,
             bootTimeMillis = bootTimeMillis(),
         )
     }
 
+    fun imsStatusLabel(context: Context, slotIndex: Int): String {
+        val reading = imsReading(context, slotIndex)
+        return when (reading.state) {
+            ImsState.Registered -> when (reading.transport) {
+                ImsTransport.Lte -> context.getString(R.string.ims_registered_lte)
+                ImsTransport.Nr -> context.getString(R.string.ims_registered_nr)
+                ImsTransport.Wifi -> context.getString(R.string.ims_registered_wifi)
+                ImsTransport.Cellular -> context.getString(R.string.ims_registered_cellular)
+                ImsTransport.Unknown -> context.getString(R.string.ims_registered_short)
+            }
+            ImsState.NotRegistered -> context.getString(R.string.ims_not_registered_short)
+            ImsState.Unknown -> context.getString(R.string.ims_unknown_short)
+        }
+    }
+
     fun writeConfigApplied(context: Context, slotIndex: Int, applied: Boolean) {
         writeFlag(context, configFileName(slotIndex), applied)
     }
 
-    fun writeImsRegistered(context: Context, slotIndex: Int, registered: Boolean) {
-        writeFlag(context, imsFileName(slotIndex), registered)
+    fun writeImsStatus(context: Context, slotIndex: Int, registered: Boolean, transport: ImsTransport) {
+        val body = if (!registered) {
+            "false"
+        } else if (transport == ImsTransport.Unknown) {
+            "true"
+        } else {
+            "true|${transport.token()}"
+        }
+        try {
+            java.io.File(context.filesDir, imsFileName(slotIndex)).writeText(body)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun applyError(context: Context, slotIndex: Int): String? {
+        return try {
+            java.io.File(context.filesDir, applyErrorFileName(slotIndex))
+                .readText()
+                .trim()
+                .ifEmpty { null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun writeApplyError(context: Context, slotIndex: Int, message: String?) {
+        val file = java.io.File(context.filesDir, applyErrorFileName(slotIndex))
+        try {
+            if (message.isNullOrBlank()) {
+                file.delete()
+            } else {
+                file.writeText(message.trim().take(400))
+            }
+        } catch (_: Exception) {
+        }
     }
 
     fun readFlag(context: Context, fileName: String): Boolean {
@@ -118,6 +224,8 @@ object SlotStatus {
     private fun configFileName(slotIndex: Int) = "config_applied_$slotIndex.txt"
 
     private fun imsFileName(slotIndex: Int) = "ims_status_$slotIndex.txt"
+
+    private fun applyErrorFileName(slotIndex: Int) = "apply_error_$slotIndex.txt"
 
     private fun carrierConfigForSlot(context: Context, slotIndex: Int): android.os.PersistableBundle? {
         return try {

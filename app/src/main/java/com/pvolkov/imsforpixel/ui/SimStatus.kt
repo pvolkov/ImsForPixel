@@ -1,5 +1,7 @@
 package com.pvolkov.imsforpixel.ui
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -51,26 +54,27 @@ fun SimStatusOverview(
     onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
-    var slot0Ims by remember { mutableStateOf(SlotStatus.ImsState.Unknown) }
-    var slot1Ims by remember { mutableStateOf(SlotStatus.ImsState.Unknown) }
-    var slot0Applied by remember { mutableStateOf(false) }
-    var slot1Applied by remember { mutableStateOf(false) }
-    var slot0Carrier by remember { mutableStateOf(CarrierInfo.getCarrierLabel(context, 0)) }
-    var slot1Carrier by remember { mutableStateOf(CarrierInfo.getCarrierLabel(context, 1)) }
+    var slot0 by remember { mutableStateOf(loadSlotCard(context, 0)) }
+    var slot1 by remember { mutableStateOf(loadSlotCard(context, 1)) }
 
     val signalValue = recheckSignal.value
     LaunchedEffect(signalValue) {
-        slot0Ims = SlotStatus.imsState(context, 0)
-        slot1Ims = SlotStatus.imsState(context, 1)
-        slot0Applied = SlotStatus.isConfigApplied(context, 0)
-        slot1Applied = SlotStatus.isConfigApplied(context, 1)
-        slot0Carrier = CarrierInfo.getCarrierLabel(context, 0)
-        slot1Carrier = CarrierInfo.getCarrierLabel(context, 1)
+        slot0 = loadSlotCard(context, 0)
+        slot1 = loadSlotCard(context, 1)
     }
 
-    fun imsOf(slot: Int) = if (slot == 0) slot0Ims else slot1Ims
-    fun appliedOf(slot: Int) = if (slot == 0) slot0Applied else slot1Applied
-    fun carrierOf(slot: Int) = if (slot == 0) slot0Carrier else slot1Carrier
+    fun cardOf(slot: Int) = if (slot == 0) slot0 else slot1
+
+    fun openSimSettings(slot: Int) {
+        val opened = CarrierInfo.openMobileNetworkSettings(context, slot)
+        if (!opened) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.open_sim_settings_failed),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
@@ -107,12 +111,15 @@ fun SimStatusOverview(
             Spacer(modifier = Modifier.height(4.dp))
             if (visibleSlots.size <= 1) {
                 val slot = visibleSlots.firstOrNull() ?: 0
+                val card = cardOf(slot)
                 SimStatusTile(
                     modifier = Modifier.fillMaxWidth(),
-                    title = carrierOf(slot),
-                    configLabel = if (appliedOf(slot)) stringResource(R.string.app_optimized) else null,
-                    imsLabel = imsStateLabel(imsOf(slot)),
-                    imsTone = imsStateTone(imsOf(slot)),
+                    title = card.carrier,
+                    imsLabel = card.imsLabel,
+                    imsTone = card.imsTone,
+                    features = card.features,
+                    applyError = card.error,
+                    onOpenSettings = { openSimSettings(slot) },
                 )
             } else {
                 Row(
@@ -120,26 +127,32 @@ fun SimStatusOverview(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     visibleSlots.forEach { slot ->
+                        val card = cardOf(slot)
                         SimStatusTile(
                             modifier = Modifier.weight(1f),
-                            title = carrierOf(slot),
-                            configLabel = if (appliedOf(slot)) stringResource(R.string.app_optimized) else null,
-                            imsLabel = imsStateLabel(imsOf(slot)),
-                            imsTone = imsStateTone(imsOf(slot)),
+                            title = card.carrier,
+                            imsLabel = card.imsLabel,
+                            imsTone = card.imsTone,
+                            features = card.features,
+                            applyError = card.error,
                             selected = selectedSlot == slot,
                             onSelect = { onSlotSelected(slot) },
+                            onOpenSettings = { openSimSettings(slot) },
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.sim_select_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
-            val visibleIms = visibleSlots.map { imsOf(it) }
+            if (visibleSlots.any { cardOf(it).needsReapply }) {
+                Text(
+                    text = stringResource(R.string.reapply_needed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            val visibleIms = visibleSlots.map { cardOf(it).imsState }
             val anyUnknown = visibleIms.any { it == SlotStatus.ImsState.Unknown }
             val registeredCount = visibleIms.count { it == SlotStatus.ImsState.Registered }
             if (anyUnknown) {
@@ -161,11 +174,27 @@ fun SimStatusOverview(
     }
 }
 
-@Composable
-private fun imsStateLabel(state: SlotStatus.ImsState): String = when (state) {
-    SlotStatus.ImsState.Registered -> stringResource(R.string.ims_registered_short)
-    SlotStatus.ImsState.NotRegistered -> stringResource(R.string.ims_not_registered_short)
-    SlotStatus.ImsState.Unknown -> stringResource(R.string.ims_unknown_short)
+private data class SlotCard(
+    val carrier: String,
+    val imsState: SlotStatus.ImsState,
+    val imsLabel: String,
+    val imsTone: StatusTone,
+    val features: SlotStatus.CarrierFeatures,
+    val error: String?,
+    val needsReapply: Boolean,
+)
+
+private fun loadSlotCard(context: Context, slot: Int): SlotCard {
+    val state = SlotStatus.imsState(context, slot)
+    return SlotCard(
+        carrier = CarrierInfo.getCarrierLabel(context, slot),
+        imsState = state,
+        imsLabel = SlotStatus.imsStatusLabel(context, slot),
+        imsTone = imsStateTone(state),
+        features = SlotStatus.features(context, slot),
+        error = SlotStatus.applyError(context, slot),
+        needsReapply = SlotStatus.needsReapply(context, slot),
+    )
 }
 
 private fun imsStateTone(state: SlotStatus.ImsState): StatusTone = when (state) {
@@ -177,9 +206,11 @@ private fun imsStateTone(state: SlotStatus.ImsState): StatusTone = when (state) 
 @Composable
 private fun SimStatusTile(
     title: String,
-    configLabel: String?,
     imsLabel: String,
     imsTone: StatusTone,
+    features: SlotStatus.CarrierFeatures,
+    applyError: String?,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onSelect: (() -> Unit)? = null,
@@ -216,28 +247,87 @@ private fun SimStatusTile(
                 .fillMaxWidth()
                 .padding(12.dp),
         ) {
-            Text(
-                title,
-                style = if (selectable) {
-                    MaterialTheme.typography.labelLarge
-                } else {
-                    MaterialTheme.typography.labelMedium
-                },
-                color = when {
-                    selectable && selected -> colors.onPrimaryContainer
-                    selectable -> colors.onSurface
-                    else -> colors.onSurfaceVariant
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            if (configLabel != null) {
-                StatusChip(label = configLabel, tone = StatusTone.Success)
-                Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(modifier = Modifier.size(32.dp))
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    style = if (selectable) {
+                        MaterialTheme.typography.labelLarge
+                    } else {
+                        MaterialTheme.typography.labelMedium
+                    },
+                    color = when {
+                        selectable && selected -> colors.onPrimaryContainer
+                        selectable -> colors.onSurface
+                        else -> colors.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = stringResource(R.string.open_sim_settings, title),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(8.dp))
             StatusChip(label = imsLabel, tone = imsTone)
+            Spacer(modifier = Modifier.height(8.dp))
+            FeatureLine(stringResource(R.string.feature_volte), features.readable, features.volte)
+            FeatureLine(stringResource(R.string.feature_vowifi), features.readable, features.vowifi)
+            FeatureLine(stringResource(R.string.feature_vonr), features.readable, features.vonr)
+            if (!applyError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    applyError,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun FeatureLine(name: String, readable: Boolean, enabled: Boolean) {
+    val value = when {
+        !readable -> stringResource(R.string.feature_unknown)
+        enabled -> stringResource(R.string.feature_on)
+        else -> stringResource(R.string.feature_off)
+    }
+    val valueColor = when {
+        !readable -> MaterialTheme.colorScheme.onSurfaceVariant
+        enabled -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            name,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelSmall,
+            color = valueColor,
+        )
     }
 }

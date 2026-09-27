@@ -264,6 +264,7 @@ class BrokerInstrumentation : Instrumentation() {
             if (clear) {
                 Log.d(TAG, "Clearing config for slot $slotIndex")
                 SlotStatus.writeConfigApplied(context, slotIndex, false)
+                SlotStatus.writeApplyError(context, slotIndex, null)
                 try {
                     overrideCarrierConfig(carrierConfigManager, subId, null)
                 } catch (e: Exception) {
@@ -320,16 +321,29 @@ class BrokerInstrumentation : Instrumentation() {
                     overrideCarrierConfig(carrierConfigManager, subId, bundle)
                     enableWifiCallingSetting(subId, slotIndex)
                     val live = carrierConfigManager.getConfigForSubId(subId)
+                    val volteOn = live?.getBoolean("carrier_volte_available_bool", false) == true
                     val wfcOn = live?.getBoolean("carrier_wfc_ims_available_bool", false) == true
-                    SlotStatus.writeConfigApplied(context, slotIndex, wfcOn)
-                    if (wfcOn) {
-                        Log.d(TAG, "Applied config; VoWiFi available for slot $slotIndex")
+                    val vonrOn = live?.getBoolean("vonr_enabled_bool", false) == true
+                    val applied = volteOn && wfcOn && vonrOn
+                    SlotStatus.writeConfigApplied(context, slotIndex, applied)
+                    val missing = listOfNotNull(
+                        if (!volteOn) context.getString(R.string.feature_volte) else null,
+                        if (!wfcOn) context.getString(R.string.feature_vowifi) else null,
+                        if (!vonrOn) context.getString(R.string.feature_vonr) else null,
+                    )
+                    if (missing.isEmpty()) {
+                        SlotStatus.writeApplyError(context, slotIndex, null)
+                        Log.d(TAG, "Applied config for slot $slotIndex")
                     } else {
-                        Log.e(TAG, "Override returned success but VoWiFi is still unavailable for slot $slotIndex")
+                        val message = context.getString(R.string.apply_missing_features, missing.joinToString(", "))
+                        SlotStatus.writeApplyError(context, slotIndex, message)
+                        Log.e(TAG, message)
                     }
                 } catch (e: Exception) {
+                    val message = unwrap(e).message ?: e.javaClass.simpleName
                     Log.e(TAG, "Failed to apply config reflectively", unwrap(e))
                     SlotStatus.writeConfigApplied(context, slotIndex, false)
+                    SlotStatus.writeApplyError(context, slotIndex, message)
                 }
             }
 
@@ -357,10 +371,11 @@ class BrokerInstrumentation : Instrumentation() {
             for (subInfo in processedSubscriptions) {
                 val subId = subInfo.subscriptionId
                 val slotIndex = subInfo.simSlotIndex
-                val isImsRegistered = ImsRegistration.isRegistered(subId)
-                Log.d(TAG, "Poll $pollsLeft: SIM slot $slotIndex IMS Registered: $isImsRegistered")
-                
-                SlotStatus.writeImsRegistered(context, slotIndex, isImsRegistered)
+                val ims = ImsRegistration.status(subId)
+                val isImsRegistered = ims.registered
+                Log.d(TAG, "Poll $pollsLeft: SIM slot $slotIndex IMS Registered: $isImsRegistered ${ims.transport}")
+
+                SlotStatus.writeImsStatus(context, slotIndex, isImsRegistered, ims.transport)
 
                 if (!isImsRegistered) {
                     allRegistered = false

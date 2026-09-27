@@ -13,6 +13,7 @@ object ImsStatusNotification {
         val slots = SlotStatus.presentSlots(context)
         val details = slots.map { slot ->
             SlotLine(
+                slot = slot,
                 carrier = CarrierInfo.getCarrierLabel(context, slot),
                 ims = SlotStatus.imsState(context, slot),
                 configApplied = SlotStatus.isConfigApplied(context, slot),
@@ -69,20 +70,15 @@ object ImsStatusNotification {
     }
 
     private fun formatShortLine(context: Context, line: SlotLine): String {
-        val ims = when (line.ims) {
-            SlotStatus.ImsState.Registered -> context.getString(R.string.notification_ims_ok_short)
-            SlotStatus.ImsState.NotRegistered -> context.getString(R.string.notification_ims_fail_short)
-            SlotStatus.ImsState.Unknown -> context.getString(R.string.ims_unknown_short)
-        }
-        return context.getString(R.string.notification_short_line, line.carrier, ims)
+        return context.getString(
+            R.string.notification_short_line,
+            line.carrier,
+            SlotStatus.imsStatusLabel(context, line.slot),
+        )
     }
 
     private fun formatDetailLine(context: Context, line: SlotLine): String {
-        val ims = when (line.ims) {
-            SlotStatus.ImsState.Registered -> context.getString(R.string.ims_registered_short)
-            SlotStatus.ImsState.NotRegistered -> context.getString(R.string.ims_not_registered_short)
-            SlotStatus.ImsState.Unknown -> context.getString(R.string.ims_unknown_short)
-        }
+        val ims = SlotStatus.imsStatusLabel(context, line.slot)
         val config = if (line.configApplied) {
             context.getString(R.string.app_optimized)
         } else {
@@ -92,6 +88,7 @@ object ImsStatusNotification {
     }
 
     private data class SlotLine(
+        val slot: Int,
         val carrier: String,
         val ims: SlotStatus.ImsState,
         val configApplied: Boolean,

@@ -29,12 +29,13 @@ object AdbImsQuery {
                 for (line in queryRes.output.lines()) {
                     if (!line.startsWith("RESULT:")) continue
                     val parts = line.split(":")
-                    if (parts.size != 3) continue
+                    if (parts.size < 3) continue
                     val slot = parts[1].toIntOrNull() ?: continue
                     val isImsRegistered = parts[2].trim().toBoolean()
-                    SlotStatus.writeImsRegistered(context, slot, isImsRegistered)
+                    val transport = SlotStatus.ImsTransport.fromToken(parts.getOrNull(3))
+                    SlotStatus.writeImsStatus(context, slot, isImsRegistered, transport)
                     parsed = true
-                    Log.d(TAG, "Updated slot $slot IMS status: $isImsRegistered")
+                    Log.d(TAG, "Updated slot $slot IMS status: $isImsRegistered $transport")
                 }
                 if (!parsed) {
                     return Result.failure(Exception("no IMS result"))

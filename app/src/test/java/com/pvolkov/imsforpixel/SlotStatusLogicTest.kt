@@ -28,6 +28,36 @@ class SlotStatusLogicTest {
     }
 
     @Test
+    fun imsRegisteredOnNrWhenTransportPresent() {
+        val reading = SlotStatusLogic.readIms(
+            fileLastModified = 2_000L,
+            content = "true|nr",
+            bootTimeMillis = 1_000L,
+        )
+        assertEquals(SlotStatus.ImsState.Registered, reading.state)
+        assertEquals(SlotStatus.ImsTransport.Nr, reading.transport)
+    }
+
+    @Test
+    fun imsRegisteredWithoutTransportStaysUnknownTech() {
+        val reading = SlotStatusLogic.readIms(
+            fileLastModified = 2_000L,
+            content = "true",
+            bootTimeMillis = 1_000L,
+        )
+        assertEquals(SlotStatus.ImsState.Registered, reading.state)
+        assertEquals(SlotStatus.ImsTransport.Unknown, reading.transport)
+    }
+
+    @Test
+    fun transportFromTechMapsLteWifiAndNr() {
+        assertEquals(SlotStatus.ImsTransport.Lte, SlotStatusLogic.transportFromTech(0))
+        assertEquals(SlotStatus.ImsTransport.Wifi, SlotStatusLogic.transportFromTech(1))
+        assertEquals(SlotStatus.ImsTransport.Nr, SlotStatusLogic.transportFromTech(3))
+        assertEquals(SlotStatus.ImsTransport.Unknown, SlotStatusLogic.transportFromTech(null))
+    }
+
+    @Test
     fun imsRegisteredWhenFileWrittenAfterBoot() {
         val state = SlotStatusLogic.imsState(
             fileLastModified = 2_000L,

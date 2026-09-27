@@ -1,6 +1,8 @@
 package com.pvolkov.imsforpixel
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 
@@ -12,6 +14,38 @@ object CarrierInfo {
             return live
         }
         return readCachedName(context, slotIndex)
+    }
+
+    fun subscriptionId(context: Context, slotIndex: Int): Int? {
+        return try {
+            val subManager = context.getSystemService(SubscriptionManager::class.java) ?: return null
+            val info = subManager.getActiveSubscriptionInfoForSimSlotIndex(slotIndex) ?: return null
+            info.subscriptionId.takeIf { it != SubscriptionManager.INVALID_SUBSCRIPTION_ID }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun openMobileNetworkSettings(context: Context, slotIndex: Int): Boolean {
+        val subId = subscriptionId(context, slotIndex)
+        val actions = listOf(
+            Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+            Settings.ACTION_DATA_ROAMING_SETTINGS,
+        )
+        for (action in actions) {
+            val intent = Intent(action).apply {
+                if (subId != null) putExtra(Settings.EXTRA_SUB_ID, subId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: Exception) {
+            }
+        }
+        return false
     }
 
     fun getCarrierLabel(context: Context, slotIndex: Int): String {
