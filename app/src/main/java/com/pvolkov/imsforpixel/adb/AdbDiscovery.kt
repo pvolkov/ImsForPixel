@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.InetAddress
+import java.net.NetworkInterface
 
 sealed interface AdbEndpoint {
     data class Connect(val port: Int) : AdbEndpoint
@@ -57,7 +59,7 @@ class AdbDiscovery(context: Context) {
                         }
 
                         override fun onServiceResolved(info: NsdServiceInfo) {
-                            if (info.port in 1..65535) {
+                            if (info.port in 1..65535 && isLocalService(info)) {
                                 onPortResolved(info.port)
                             }
                             synchronized(lock) { isResolving = false }
@@ -86,7 +88,7 @@ class AdbDiscovery(context: Context) {
                 }
 
                 override fun onServiceUpdated(info: NsdServiceInfo) {
-                    if (info.port in 1..65535) {
+                    if (info.port in 1..65535 && isLocalService(info)) {
                         onPortResolved(info.port)
                     }
                 }
@@ -191,6 +193,41 @@ class AdbDiscovery(context: Context) {
     suspend fun awaitPairingPort(timeoutMs: Long = 8_000): Int? {
         return withTimeoutOrNull(timeoutMs) {
             (discover().first { it is AdbEndpoint.Pairing } as AdbEndpoint.Pairing).port
+        }
+    }
+
+    private fun isLocalService(info: NsdServiceInfo): Boolean {
+        val serviceAddresses: List<InetAddress> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            info.hostAddresses
+        } else {
+            @Suppress("DEPRECATION")
+            listOfNotNull(info.host)
+        }
+        if (serviceAddresses.isEmpty()) return true
+        if (serviceAddresses.any { it.isLoopbackAddress }) return true
+
+        val localBytes = localHostAddressBytes()
+        if (localBytes.isEmpty()) return true
+        return serviceAddresses.any { addr ->
+            val bytes = addr.address
+            localBytes.any { local -> local.contentEquals(bytes) }
+        }
+    }
+
+    private fun localHostAddressBytes(): List<ByteArray> {
+        return try {
+            val result = mutableListOf<ByteArray>()
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    result += addrs.nextElement().address
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

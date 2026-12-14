@@ -47,6 +47,7 @@ fun SimStatusOverview(
     selectedSlot: Int,
     onSlotSelected: (Int) -> Unit,
     isRefreshing: Boolean,
+    isBusy: Boolean = isRefreshing,
     onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -79,7 +80,7 @@ fun SimStatusOverview(
                 )
                 IconButton(
                     onClick = onRefresh,
-                    enabled = !isRefreshing,
+                    enabled = !isBusy,
                 ) {
                     if (isRefreshing) {
                         CircularProgressIndicator(

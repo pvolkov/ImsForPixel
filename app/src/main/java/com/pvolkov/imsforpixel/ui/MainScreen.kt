@@ -98,8 +98,12 @@ fun MainScreen(viewModel: MainViewModel) {
     )
 
     val visibleSlots = viewModel.visibleSlots
+    val hasSim = !viewModel.slotsLoaded || visibleSlots.isNotEmpty()
     val dualSim = visibleSlots.size > 1
-    val hasAdbReady = viewModel.isAuthorized && viewModel.portInput.isNotEmpty() && viewModel.portLiveThisSession
+    val hasAdbReady = isWifiConnected.value &&
+        viewModel.isAuthorized &&
+        viewModel.portInput.isNotEmpty() &&
+        viewModel.portLiveThisSession
 
     if (viewModel.showWirelessDebugSheet) {
         ModalBottomSheet(
@@ -113,6 +117,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 isAuthorized = viewModel.isAuthorized,
                 adbReady = hasAdbReady,
                 isApplying = viewModel.isBusy,
+                hasSim = hasSim,
                 dualSim = dualSim,
                 onRestoreSlot = { viewModel.startInstrument(clear = true, slot = viewModel.selectedSimSlot) },
                 onRestoreBoth = { viewModel.startInstrument(clear = true, slot = null) },
@@ -145,7 +150,7 @@ fun MainScreen(viewModel: MainViewModel) {
 
     val selectedLabel = viewModel.slotCards[viewModel.selectedSimSlot]?.carrier
         ?: stringResource(R.string.sim_slot_fallback, viewModel.selectedSimSlot + 1)
-    val setupReady = isWifiConnected.value && hasAdbReady
+    val setupReady = hasAdbReady
 
     Scaffold(
         topBar = {
@@ -199,6 +204,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 hasAdbReady = hasAdbReady,
                 isApplying = viewModel.isApplying,
                 isBusy = viewModel.isBusy,
+                hasSim = hasSim,
                 dualSim = dualSim,
                 selectedLabel = selectedLabel,
                 onSetup = { viewModel.showWirelessDebugSheet = true },
@@ -224,6 +230,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     selectedSlot = viewModel.selectedSimSlot,
                     onSlotSelected = { viewModel.selectedSimSlot = it },
                     isRefreshing = viewModel.isRefreshingIms,
+                    isBusy = viewModel.isBusy,
                     onRefresh = viewModel::refreshImsStatus,
                 )
             }

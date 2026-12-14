@@ -113,6 +113,7 @@ fun WirelessDebugEffects(
             try {
                 connectivityManager?.unregisterNetworkCallback(callback)
             } catch (_: Exception) {}
+            mainHandler.removeCallbacksAndMessages(null)
             activeWifiNetworks.clear()
         }
     }
@@ -138,6 +139,7 @@ fun WirelessDebugSetupPanel(
     isAuthorized: Boolean,
     adbReady: Boolean,
     isApplying: Boolean,
+    hasSim: Boolean = true,
     dualSim: Boolean,
     onRestoreSlot: () -> Unit,
     onRestoreBoth: () -> Unit,
@@ -307,7 +309,7 @@ fun WirelessDebugSetupPanel(
         ) {
             OutlinedButton(
                 onClick = onRestoreSlot,
-                enabled = !isApplying && adbReady,
+                enabled = !isApplying && adbReady && hasSim,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error,
@@ -324,7 +326,7 @@ fun WirelessDebugSetupPanel(
             if (dualSim) {
                 OutlinedButton(
                     onClick = onRestoreBoth,
-                    enabled = !isApplying && adbReady,
+                    enabled = !isApplying && adbReady && hasSim,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error,
@@ -354,6 +356,7 @@ fun ApplyBottomBar(
     hasAdbReady: Boolean,
     isApplying: Boolean,
     isBusy: Boolean = isApplying,
+    hasSim: Boolean = true,
     dualSim: Boolean,
     selectedLabel: String,
     onSetup: () -> Unit,
@@ -388,7 +391,7 @@ fun ApplyBottomBar(
                 ) {
                     Button(
                         onClick = onApplySlot,
-                        enabled = !isBusy,
+                        enabled = !isBusy && hasSim,
                         modifier = Modifier.weight(1f),
                     ) {
                         if (isApplying) {
@@ -407,7 +410,7 @@ fun ApplyBottomBar(
                     }
                     OutlinedButton(
                         onClick = onApplyAll,
-                        enabled = !isBusy,
+                        enabled = !isBusy && hasSim,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
@@ -420,7 +423,7 @@ fun ApplyBottomBar(
             } else {
                 Button(
                     onClick = onApplySlot,
-                    enabled = !isBusy,
+                    enabled = !isBusy && hasSim,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isApplying) {
