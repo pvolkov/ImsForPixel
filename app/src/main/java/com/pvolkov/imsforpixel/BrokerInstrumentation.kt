@@ -70,19 +70,19 @@ class BrokerInstrumentation : Instrumentation() {
         carrierConfigManager: CarrierConfigManager,
         subId: Int,
         bundle: PersistableBundle?,
-    ) {
+    ): Boolean {
         val persistentMethod = findMethod(carrierConfigManager, "overrideConfig", paramCount = 3)
         if (persistentMethod != null) {
             try {
                 persistentMethod.invoke(carrierConfigManager, subId, bundle, true)
-                return
+                return true
             } catch (e: Exception) {
                 val cause = unwrap(e)
                 Log.w(TAG, "persistent overrideConfig failed for sub $subId: ${cause.message}")
                 if (cause is SecurityException) {
                     persistentMethod.invoke(carrierConfigManager, subId, bundle, false)
                     Log.w(TAG, "Applied non-persistent override for sub $subId")
-                    return
+                    return false
                 }
                 throw cause
             }
@@ -91,6 +91,7 @@ class BrokerInstrumentation : Instrumentation() {
             ?: throw NoSuchMethodException("CarrierConfigManager.overrideConfig not found")
         Log.w(TAG, "Only non-persistent overrideConfig(int, PersistableBundle) is available; override will not survive reboot")
         legacyMethod.invoke(carrierConfigManager, subId, bundle)
+        return false
     }
 
     private fun unwrap(error: Throwable): Throwable {
@@ -262,6 +263,7 @@ class BrokerInstrumentation : Instrumentation() {
             if (clearArg) {
                 Log.d(TAG, "Clearing config for slot $slotIndex")
                 SlotStatus.writeConfigApplied(context, slotIndex, false)
+                SlotStatus.writeConfigPersistent(context, slotIndex, null)
                 SlotStatus.writeApplyError(context, slotIndex, null)
                 try {
                     overrideCarrierConfig(carrierConfigManager, subId, null)
@@ -314,7 +316,8 @@ class BrokerInstrumentation : Instrumentation() {
                 Log.d(TAG, "Applying full IMS override for slot $slotIndex")
                 
                 try {
-                    overrideCarrierConfig(carrierConfigManager, subId, bundle)
+                    val persistent = overrideCarrierConfig(carrierConfigManager, subId, bundle)
+                    SlotStatus.writeConfigPersistent(context, slotIndex, persistent)
                     enableWifiCallingSetting(subId, slotIndex)
                     val live = carrierConfigManager.getConfigForSubId(subId)
                     val volteOn = live?.getBoolean("carrier_volte_available_bool", false) == true

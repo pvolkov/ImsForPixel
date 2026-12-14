@@ -244,7 +244,9 @@ fun MainScreen(viewModel: MainViewModel) {
             }
 
             item {
-                DisplaySettingsPanel()
+                DisplaySettingsPanel(
+                    onAutoApplyOnBootChanged = viewModel::onAutoApplyOnBootChanged,
+                )
             }
         }
     }

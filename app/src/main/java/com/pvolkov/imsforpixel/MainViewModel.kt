@@ -102,6 +102,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         portLiveThisSession = value.toIntOrNull()?.let { it in 1..65535 } == true
     }
 
+    fun onAutoApplyOnBootChanged(enabled: Boolean) {
+        val app = getApplication<Application>()
+        if (!enabled) {
+            BootAutoApplyJobService.cancel(app)
+            triggerRecheck()
+            return
+        }
+        val port = portInput.toIntOrNull()
+        if (port == null || port !in 1..65535 || !portLiveThisSession || !isAuthorized || isBusy) {
+            triggerRecheck()
+            return
+        }
+        if (BootAutoApplyJobService.hasWriteSecureSettings(app)) {
+            triggerRecheck()
+            return
+        }
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    Kadb.create("127.0.0.1", port, 8000, 8000).use { kadb ->
+                        grantWriteSecureSettings(kadb)
+                    }
+                }
+            }
+            triggerRecheck()
+        }
+    }
+
     fun startInstrument(clear: Boolean, slot: Int?) {
         val app = getApplication<Application>()
         val port = portInput.toIntOrNull()
@@ -166,6 +194,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return withContext(Dispatchers.IO) {
             try {
                 Kadb.create("127.0.0.1", port, 120000, 120000).use { kadb ->
+                    if (VolteSettings.autoApplyOnBoot(context) &&
+                        !BootAutoApplyJobService.hasWriteSecureSettings(context)
+                    ) {
+                        grantWriteSecureSettings(kadb)
+                    }
                     val cmd = InstrumentationHelper.instrumentCommand(clear = clear, slot = slot)
                     val response = kadb.shell(cmd)
                     if (response.exitCode == 0) {
@@ -179,6 +212,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 Result.failure(e)
             }
+        }
+    }
+
+    private fun grantWriteSecureSettings(kadb: Kadb) {
+        runCatching {
+            kadb.shell("pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS")
         }
     }
 

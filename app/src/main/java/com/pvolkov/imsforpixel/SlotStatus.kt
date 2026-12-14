@@ -189,6 +189,30 @@ object SlotStatus {
         writeFlag(context, configFileName(slotIndex), applied)
     }
 
+    fun isConfigPersistent(context: Context, slotIndex: Int): Boolean? {
+        return try {
+            when (java.io.File(context.filesDir, configPersistentFileName(slotIndex)).readText().trim().lowercase()) {
+                "true" -> true
+                "false" -> false
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun writeConfigPersistent(context: Context, slotIndex: Int, persistent: Boolean?) {
+        val file = java.io.File(context.filesDir, configPersistentFileName(slotIndex))
+        try {
+            if (persistent == null) {
+                file.delete()
+            } else {
+                writeTextAtomic(context.filesDir, configPersistentFileName(slotIndex), persistent.toString())
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun wfcUserSetting(context: Context, slotIndex: Int): UserSetting {
         val file = java.io.File(context.filesDir, wfcUserFileName(slotIndex))
         val content = try {
@@ -276,6 +300,8 @@ object SlotStatus {
     }
 
     private fun configFileName(slotIndex: Int) = "config_applied_$slotIndex.txt"
+
+    private fun configPersistentFileName(slotIndex: Int) = "config_persistent_$slotIndex.txt"
 
     private fun imsFileName(slotIndex: Int) = "ims_status_$slotIndex.txt"
 

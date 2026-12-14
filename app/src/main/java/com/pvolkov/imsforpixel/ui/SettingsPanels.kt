@@ -35,12 +35,15 @@ import com.pvolkov.imsforpixel.R
 import com.pvolkov.imsforpixel.VolteSettings
 
 @Composable
-fun DisplaySettingsPanel() {
+fun DisplaySettingsPanel(
+    onAutoApplyOnBootChanged: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(VolteSettings.PREFS_NAME, Context.MODE_PRIVATE) }
     var expanded by remember { mutableStateOf(false) }
     var showLtePlus by remember { mutableStateOf(VolteSettings.showLtePlus(prefs)) }
     var showVowifiSpn by remember { mutableStateOf(VolteSettings.showVowifiSpn(prefs)) }
+    var autoApplyOnBoot by remember { mutableStateOf(VolteSettings.autoApplyOnBoot(prefs)) }
 
     fun persist(key: String, value: Boolean) {
         prefs.edit()
@@ -66,6 +69,11 @@ fun DisplaySettingsPanel() {
         ToggleRow(stringResource(R.string.show_vowifi_spn_title), stringResource(R.string.show_vowifi_spn_desc), showVowifiSpn) {
             showVowifiSpn = it
             persist(VolteSettings.KEY_SHOW_VOWIFI_SPN, it)
+        }
+        ToggleRow(stringResource(R.string.auto_apply_on_boot_title), stringResource(R.string.auto_apply_on_boot_desc), autoApplyOnBoot) {
+            autoApplyOnBoot = it
+            persist(VolteSettings.KEY_AUTO_APPLY_ON_BOOT, it)
+            onAutoApplyOnBootChanged(it)
         }
     }
 }

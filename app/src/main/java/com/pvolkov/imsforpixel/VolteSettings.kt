@@ -8,6 +8,7 @@ object VolteSettings {
 
     const val KEY_SHOW_LTE_PLUS = "show_lte_plus"
     const val KEY_SHOW_VOWIFI_SPN = "show_vowifi_spn"
+    const val KEY_AUTO_APPLY_ON_BOOT = "auto_apply_on_boot"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,6 +31,12 @@ object VolteSettings {
 
     fun showVowifiSpn(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(KEY_SHOW_VOWIFI_SPN, true)
+
+    fun autoApplyOnBoot(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_AUTO_APPLY_ON_BOOT, false)
+
+    fun autoApplyOnBoot(context: Context): Boolean =
+        autoApplyOnBoot(prefs(context))
 
     fun setLastAdbPort(context: Context, port: Int) {
         prefs(context).edit().putInt("last_adb_port", port).apply()

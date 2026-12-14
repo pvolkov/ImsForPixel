@@ -70,6 +70,18 @@ object DiagnosticsCollector {
             detail = if (isAdbAuthorized) null else context.getString(R.string.diag_adb_auth_fail),
         )
 
+        if (VolteSettings.autoApplyOnBoot(context)) {
+            val granted = BootAutoApplyJobService.hasWriteSecureSettings(context)
+            items += DiagnosticItem(
+                label = context.getString(R.string.diag_boot_auto_apply),
+                passed = granted,
+                detail = context.getString(
+                    if (granted) R.string.diag_boot_auto_apply_ok else R.string.diag_boot_auto_apply_missing,
+                ),
+                warning = !granted,
+            )
+        }
+
         for (slot in SlotStatus.presentSlots(context)) {
             val carrier = CarrierInfo.getCarrierLabel(context, slot)
             val features = SlotStatus.features(context, slot)
@@ -87,6 +99,16 @@ object DiagnosticsCollector {
                 items += featureItem(context, carrier, R.string.feature_vowifi, features.vowifi)
                 items += wfcUserItem(context, carrier, slot)
                 items += featureItem(context, carrier, R.string.feature_vonr, features.vonr)
+            }
+            SlotStatus.isConfigPersistent(context, slot)?.let { persistent ->
+                items += DiagnosticItem(
+                    label = context.getString(R.string.diag_config_persistence_slot, carrier),
+                    passed = persistent,
+                    detail = context.getString(
+                        if (persistent) R.string.diag_config_persistent else R.string.diag_config_non_persistent,
+                    ),
+                    warning = !persistent,
+                )
             }
             SlotStatus.applyError(context, slot)?.let { error ->
                 items += DiagnosticItem(

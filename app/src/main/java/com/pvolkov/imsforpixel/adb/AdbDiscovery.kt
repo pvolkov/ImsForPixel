@@ -196,6 +196,12 @@ class AdbDiscovery(context: Context) {
         }
     }
 
+    suspend fun awaitConnectPort(timeoutMs: Long = 20_000): Int? {
+        return withTimeoutOrNull(timeoutMs) {
+            (discover().first { it is AdbEndpoint.Connect } as AdbEndpoint.Connect).port
+        }
+    }
+
     private fun isLocalService(info: NsdServiceInfo): Boolean {
         val serviceAddresses: List<InetAddress> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             info.hostAddresses
