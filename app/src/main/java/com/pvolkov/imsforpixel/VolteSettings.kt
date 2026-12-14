@@ -38,6 +38,24 @@ object VolteSettings {
     fun autoApplyOnBoot(context: Context): Boolean =
         autoApplyOnBoot(prefs(context))
 
+    fun carrierNameOverrideKey(slotIndex: Int): String = "carrier_name_override_slot_$slotIndex"
+
+    fun carrierNameOverride(prefs: SharedPreferences, slotIndex: Int): String =
+        prefs.getString(carrierNameOverrideKey(slotIndex), "").orEmpty().trim()
+
+    fun carrierNameOverrideRaw(prefs: SharedPreferences, slotIndex: Int): String =
+        prefs.getString(carrierNameOverrideKey(slotIndex), "").orEmpty()
+
+    fun setCarrierNameOverride(prefs: SharedPreferences, slotIndex: Int, value: String) {
+        val editor = prefs.edit()
+        if (value.isBlank()) {
+            editor.remove(carrierNameOverrideKey(slotIndex))
+        } else {
+            editor.putString(carrierNameOverrideKey(slotIndex), value)
+        }
+        editor.apply()
+    }
+
     fun setLastAdbPort(context: Context, port: Int) {
         prefs(context).edit().putInt("last_adb_port", port).apply()
     }

@@ -311,6 +311,11 @@ class BrokerInstrumentation : Instrumentation() {
 
                 bundle.putBoolean("carrier_supports_ss_over_ut_bool", true)
                 bundle.putBoolean("show_ims_registration_status_bool", true)
+                val customCarrierName = VolteSettings.carrierNameOverride(sharedPrefs, slotIndex)
+                if (customCarrierName.isNotEmpty()) {
+                    bundle.putBoolean("carrier_name_override_bool", true)
+                    bundle.putString("carrier_name_string", customCarrierName)
+                }
                 bundle.putBoolean(SlotStatus.OVERRIDE_SENTINEL_KEY, true)
 
                 Log.d(TAG, "Applying full IMS override for slot $slotIndex")

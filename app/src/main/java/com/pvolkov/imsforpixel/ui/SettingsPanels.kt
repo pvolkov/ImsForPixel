@@ -11,18 +11,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +40,8 @@ import com.pvolkov.imsforpixel.VolteSettings
 
 @Composable
 fun DisplaySettingsPanel(
+    visibleSlots: List<Int> = emptyList(),
+    slotCards: Map<Int, SlotCard> = emptyMap(),
     onAutoApplyOnBootChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -44,6 +50,12 @@ fun DisplaySettingsPanel(
     var showLtePlus by remember { mutableStateOf(VolteSettings.showLtePlus(prefs)) }
     var showVowifiSpn by remember { mutableStateOf(VolteSettings.showVowifiSpn(prefs)) }
     var autoApplyOnBoot by remember { mutableStateOf(VolteSettings.autoApplyOnBoot(prefs)) }
+    val carrierOverrides = remember {
+        mutableStateMapOf(
+            0 to VolteSettings.carrierNameOverrideRaw(prefs, 0),
+            1 to VolteSettings.carrierNameOverrideRaw(prefs, 1),
+        )
+    }
 
     fun persist(key: String, value: Boolean) {
         prefs.edit()
@@ -74,6 +86,46 @@ fun DisplaySettingsPanel(
             autoApplyOnBoot = it
             persist(VolteSettings.KEY_AUTO_APPLY_ON_BOOT, it)
             onAutoApplyOnBootChanged(it)
+        }
+        visibleSlots.forEach { slot ->
+            val currentValue = carrierOverrides[slot] ?: VolteSettings.carrierNameOverrideRaw(prefs, slot)
+            val label = if (visibleSlots.size > 1) {
+                stringResource(R.string.carrier_name_override_label_slot, slot + 1)
+            } else {
+                stringResource(R.string.carrier_name_override_label)
+            }
+            val placeholder = slotCards[slot]?.carrier
+            OutlinedTextField(
+                value = currentValue,
+                onValueChange = { updated ->
+                    carrierOverrides[slot] = updated
+                    VolteSettings.setCarrierNameOverride(prefs, slot, updated)
+                },
+                label = { Text(label) },
+                placeholder = placeholder?.let { { Text(it) } },
+                supportingText = { Text(stringResource(R.string.carrier_name_override_hint)) },
+                singleLine = true,
+                trailingIcon = if (currentValue.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = {
+                                carrierOverrides[slot] = ""
+                                VolteSettings.setCarrierNameOverride(prefs, slot, "")
+                            },
+                        ) {
+                            Icon(
+                                Icons.Default.Clear,
+                                contentDescription = stringResource(R.string.carrier_name_override_clear_cd),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
         }
     }
 }

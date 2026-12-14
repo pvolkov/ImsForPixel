@@ -245,6 +245,8 @@ fun MainScreen(viewModel: MainViewModel) {
 
             item {
                 DisplaySettingsPanel(
+                    visibleSlots = visibleSlots,
+                    slotCards = viewModel.slotCards,
                     onAutoApplyOnBootChanged = viewModel::onAutoApplyOnBootChanged,
                 )
             }
