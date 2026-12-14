@@ -45,6 +45,7 @@
 
     <!-- Main screen -->
     <string name="sim_slot_fallback">SIM %1$d</string>
+    <string name="no_sim_cards">SIM-карты не обнаружены</string>
 
     <!-- Config panel -->
     <string name="display_settings_header">Значки и отображение</string>

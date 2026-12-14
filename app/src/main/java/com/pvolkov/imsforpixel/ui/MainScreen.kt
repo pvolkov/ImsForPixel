@@ -220,6 +220,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 SimStatusOverview(
                     visibleSlots = visibleSlots,
                     slotCards = viewModel.slotCards,
+                    slotsLoaded = viewModel.slotsLoaded,
                     selectedSlot = viewModel.selectedSimSlot,
                     onSlotSelected = { viewModel.selectedSimSlot = it },
                     isRefreshing = viewModel.isRefreshingIms,

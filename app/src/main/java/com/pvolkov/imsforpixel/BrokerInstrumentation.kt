@@ -101,19 +101,20 @@ class BrokerInstrumentation : Instrumentation() {
         return current
     }
 
-    private fun activityManager(): Any {
+    private fun activityManager(): Any? {
         val serviceManager = Class.forName("android.os.ServiceManager")
         val binder = serviceManager.getMethod("getService", String::class.java)
-            .invoke(null, Context.ACTIVITY_SERVICE) as IBinder
+            .invoke(null, Context.ACTIVITY_SERVICE) as? IBinder ?: return null
         val stub = Class.forName("android.app.IActivityManager\$Stub")
         return stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
     }
 
     private fun startDelegateShellPermissions(): Boolean {
         return try {
-            val method = findMethod(activityManager(), "startDelegateShellPermissionIdentity", paramCount = 2)
+            val am = activityManager() ?: return false
+            val method = findMethod(am, "startDelegateShellPermissionIdentity", paramCount = 2)
                 ?: return false
-            method.invoke(activityManager(), Process.myUid(), null)
+            method.invoke(am, Process.myUid(), null)
             Log.d(TAG, "Delegated shell permissions to uid ${Process.myUid()}")
             true
         } catch (e: Exception) {
@@ -124,8 +125,9 @@ class BrokerInstrumentation : Instrumentation() {
 
     private fun stopDelegateShellPermissions() {
         try {
-            findMethod(activityManager(), "stopDelegateShellPermissionIdentity", paramCount = 0)
-                ?.invoke(activityManager())
+            val am = activityManager() ?: return
+            findMethod(am, "stopDelegateShellPermissionIdentity", paramCount = 0)
+                ?.invoke(am)
         } catch (e: Exception) {
             Log.w(TAG, "stopDelegateShellPermissionIdentity failed", unwrap(e))
         }
@@ -220,7 +222,7 @@ class BrokerInstrumentation : Instrumentation() {
     }
 
     private fun patchAllSimsAndPoll(arguments: Bundle?) {
-        val sharedPrefs = context.getSharedPreferences("volte_settings", Context.MODE_PRIVATE)
+        val sharedPrefs = context.getSharedPreferences(VolteSettings.PREFS_NAME, Context.MODE_PRIVATE)
         VolteSettings.migrateDisplaySettings(sharedPrefs)
         val subManager = context.getSystemService(SubscriptionManager::class.java) ?: return
         val carrierConfigManager = context.getSystemService(CarrierConfigManager::class.java) ?: return
@@ -257,13 +259,7 @@ class BrokerInstrumentation : Instrumentation() {
                 subInfo.displayName?.toString() ?: subInfo.carrierName?.toString(),
             )
 
-            val clear = if (hasClearArg) {
-                clearArg
-            } else {
-                sharedPrefs.getBoolean("clear_slot_$slotIndex", false)
-            }
-
-            if (clear) {
+            if (clearArg) {
                 Log.d(TAG, "Clearing config for slot $slotIndex")
                 SlotStatus.writeConfigApplied(context, slotIndex, false)
                 SlotStatus.writeApplyError(context, slotIndex, null)
@@ -419,6 +415,7 @@ class BrokerInstrumentation : Instrumentation() {
      */
     private fun enableWifiCallingSetting(subId: Int, slotIndex: Int) {
         setWifiCallingSubscriptionProperties(subId)
+        var mmTelEnabled = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 val imsClass = Class.forName("android.telephony.ims.ImsMmTelManager")
@@ -429,27 +426,30 @@ class BrokerInstrumentation : Instrumentation() {
                     invokeBoolean(ims, "setVoWiFiRoamingSettingEnabled", true)
                     invokeInt(ims, "setVoWiFiModeSetting", WFC_MODE_WIFI_PREFERRED)
                     invokeInt(ims, "setVoWiFiRoamingModeSetting", WFC_MODE_WIFI_PREFERRED)
+                    mmTelEnabled = true
                     Log.d(TAG, "Enabled VoWiFi user setting via ImsMmTelManager for sub $subId")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "ImsMmTelManager VoWiFi enable failed for sub $subId", unwrap(e))
             }
         }
-        try {
-            val imsManagerClass = Class.forName("com.android.ims.ImsManager")
-            val getInstance = imsManagerClass.getMethod(
-                "getInstance",
-                Context::class.java,
-                Int::class.javaPrimitiveType,
-            )
-            val mgr = getInstance.invoke(null, context, slotIndex)
-            if (mgr != null) {
-                invokeBoolean(mgr, "setWfcSetting", true)
-                invokeBoolean(mgr, "setWfcRoamingSetting", true)
-                Log.d(TAG, "Enabled VoWiFi user setting via ImsManager for slot $slotIndex")
+        if (!mmTelEnabled) {
+            try {
+                val imsManagerClass = Class.forName("com.android.ims.ImsManager")
+                val getInstance = imsManagerClass.getMethod(
+                    "getInstance",
+                    Context::class.java,
+                    Int::class.javaPrimitiveType,
+                )
+                val mgr = getInstance.invoke(null, context, slotIndex)
+                if (mgr != null) {
+                    invokeBoolean(mgr, "setWfcSetting", true)
+                    invokeBoolean(mgr, "setWfcRoamingSetting", true)
+                    Log.d(TAG, "Enabled VoWiFi user setting via ImsManager for slot $slotIndex")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "ImsManager.setWfcSetting failed for slot $slotIndex", e)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "ImsManager.setWfcSetting failed for slot $slotIndex", e)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {

@@ -45,8 +45,6 @@ fun DisplaySettingsPanel() {
     fun persist(key: String, value: Boolean) {
         prefs.edit()
             .putBoolean(key, value)
-            .putBoolean("clear_slot_0", false)
-            .putBoolean("clear_slot_1", false)
             .apply()
     }
 

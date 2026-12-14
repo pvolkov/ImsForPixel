@@ -92,7 +92,8 @@ object SlotStatus {
             )
         }
         val liveMatchesPrefs = config.getBoolean("carrier_volte_available_bool", false) &&
-            config.getBoolean("carrier_wfc_ims_available_bool", false)
+            config.getBoolean("carrier_wfc_ims_available_bool", false) &&
+            config.getBoolean("vonr_enabled_bool", false)
         return SlotStatusLogic.isConfigApplied(
             liveAvailable = true,
             hasSentinelKey = config.containsKey(OVERRIDE_SENTINEL_KEY),
@@ -137,7 +138,7 @@ object SlotStatus {
         return when {
             detected.isNotEmpty() -> detected
             permissionDenied -> listOf(0, 1)
-            else -> listOf(0, 1)
+            else -> emptyList()
         }
     }
 
@@ -262,7 +263,7 @@ object SlotStatus {
 
     internal fun writeTextAtomic(dir: java.io.File, fileName: String, content: String) {
         val target = java.io.File(dir, fileName)
-        val tmp = java.io.File(dir, "$fileName.tmp.${Process.myPid()}.${Thread.currentThread().id}")
+        val tmp = java.io.File(dir, "$fileName.tmp.${Process.myPid()}.${System.nanoTime()}")
         try {
             tmp.writeText(content)
             if (!tmp.renameTo(target)) {

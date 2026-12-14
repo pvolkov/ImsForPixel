@@ -43,6 +43,7 @@ import com.pvolkov.imsforpixel.ui.components.StatusTone
 fun SimStatusOverview(
     visibleSlots: List<Int>,
     slotCards: Map<Int, SlotCard>,
+    slotsLoaded: Boolean,
     selectedSlot: Int,
     onSlotSelected: (Int) -> Unit,
     isRefreshing: Boolean,
@@ -95,7 +96,14 @@ fun SimStatusOverview(
             }
             Spacer(modifier = Modifier.height(4.dp))
             val loadedSlots = visibleSlots.mapNotNull { slot -> slotCards[slot]?.let { slot to it } }
-            if (loadedSlots.size == 1) {
+            if (slotsLoaded && loadedSlots.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_sim_cards),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            } else if (loadedSlots.size == 1) {
                 val (slot, card) = loadedSlots[0]
                 SimStatusTile(
                     modifier = Modifier.fillMaxWidth(),

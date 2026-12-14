@@ -28,6 +28,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var slotCards by mutableStateOf<Map<Int, SlotCard>>(emptyMap())
         private set
+    var slotsLoaded by mutableStateOf(false)
+        private set
     var portInput by mutableStateOf(VolteSettings.getLastAdbPort(application)?.toString() ?: "")
         private set
     var portLiveThisSession by mutableStateOf(false)
@@ -70,6 +72,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             visibleSlots = slots
             slotCards = cards
+            slotsLoaded = true
             if (slots.isNotEmpty() && selectedSimSlot !in slots) {
                 selectedSimSlot = slots.first()
             }
@@ -107,17 +110,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (isBusy) return
-
-        val prefs = app.getSharedPreferences(VolteSettings.PREFS_NAME, Context.MODE_PRIVATE)
-        if (clear) {
-            if (slot != null) {
-                VolteSettings.resetSlotToDefaults(prefs, slot)
-            } else {
-                VolteSettings.resetBothSlotsToDefaults(prefs)
-            }
-        } else {
-            VolteSettings.markSlotsForApply(prefs, slot)
-        }
 
         isApplying = true
         scope.launch {
