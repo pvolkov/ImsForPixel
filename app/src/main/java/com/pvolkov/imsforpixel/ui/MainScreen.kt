@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -125,7 +126,8 @@ fun MainScreen(viewModel: MainViewModel) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 32.dp)
-                    .navigationBarsPadding(),
+                    .navigationBarsPadding()
+                    .imePadding(),
             )
         }
     }
@@ -203,6 +205,7 @@ fun MainScreen(viewModel: MainViewModel) {
             ApplyBottomBar(
                 hasAdbReady = hasAdbReady,
                 isApplying = viewModel.isApplying,
+                applyingAll = viewModel.applyingAll,
                 isBusy = viewModel.isBusy,
                 hasSim = hasSim,
                 dualSim = dualSim,
@@ -218,6 +221,7 @@ fun MainScreen(viewModel: MainViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 16.dp),

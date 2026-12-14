@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pvolkov.imsforpixel.ui.theme.StatusPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -263,10 +265,11 @@ private fun DiagnosticRow(item: DiagnosticItem) {
         item.warning -> Icons.Default.Warning
         else -> Icons.Default.Close
     }
+    val dark = isSystemInDarkTheme()
     val tint = when {
-        item.passed -> MaterialTheme.colorScheme.primary
-        item.warning -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.error
+        item.passed -> if (dark) StatusPalette.onSuccessDark else StatusPalette.onSuccessLight
+        item.warning -> if (dark) StatusPalette.onWarningDark else StatusPalette.onWarningLight
+        else -> if (dark) StatusPalette.onErrorDark else StatusPalette.onErrorLight
     }
 
     Row(

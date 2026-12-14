@@ -317,27 +317,31 @@ fun WirelessDebugSetupPanel(
             ) {
                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.restore_this_sim),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-
-            if (dualSim) {
-                OutlinedButton(
-                    onClick = onRestoreBoth,
-                    enabled = !isApplying && adbReady && hasSim,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
                     Text(
-                        stringResource(R.string.restore_both_sims),
+                        stringResource(R.string.restore_this_sim),
                         style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
+
+                if (dualSim) {
+                    OutlinedButton(
+                        onClick = onRestoreBoth,
+                        enabled = !isApplying && adbReady && hasSim,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) {
+                        Text(
+                            stringResource(R.string.restore_both_sims),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -355,6 +359,7 @@ fun WirelessDebugSetupPanel(
 fun ApplyBottomBar(
     hasAdbReady: Boolean,
     isApplying: Boolean,
+    applyingAll: Boolean = false,
     isBusy: Boolean = isApplying,
     hasSim: Boolean = true,
     dualSim: Boolean,
@@ -373,8 +378,16 @@ fun ApplyBottomBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (isApplying) {
+                Text(
+                    text = stringResource(R.string.applying_ims_progress),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
             if (!hasAdbReady) {
                 Button(
                     onClick = onSetup,
@@ -394,7 +407,7 @@ fun ApplyBottomBar(
                         enabled = !isBusy && hasSim,
                         modifier = Modifier.weight(1f),
                     ) {
-                        if (isApplying) {
+                        if (isApplying && !applyingAll) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 color = MaterialTheme.colorScheme.onPrimary,
@@ -413,11 +426,18 @@ fun ApplyBottomBar(
                         enabled = !isBusy && hasSim,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(
-                            stringResource(R.string.apply_all_sims),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (isApplying && applyingAll) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(
+                                stringResource(R.string.apply_all_sims),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             } else {
@@ -432,6 +452,8 @@ fun ApplyBottomBar(
                             color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp,
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.applying_ims_short))
                     } else {
                         Text(stringResource(R.string.apply_slot_named, selectedLabel))
                     }

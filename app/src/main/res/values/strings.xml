@@ -46,6 +46,8 @@
     <!-- Main screen -->
     <string name="sim_slot_fallback">SIM %1$d</string>
     <string name="no_sim_cards">SIM-карты не обнаружены</string>
+    <string name="applying_ims_short">Применение…</string>
+    <string name="applying_ims_progress">Применение и проверка IMS (до 30 секунд)…</string>
 
     <!-- Config panel -->
     <string name="display_settings_header">Значки и отображение</string>

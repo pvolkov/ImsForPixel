@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/platform-Android%2010--17-brightgreen)](https://developer.android.com)
 [![API](https://img.shields.io/badge/minSdk-28-blue)](https://developer.android.com/about/versions/10)
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.2-informational)](app/build.gradle)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational)](app/build.gradle)
 [![Tested](https://img.shields.io/badge/tested-Android%2017-success)](https://developer.android.com)
 
 ---

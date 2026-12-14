@@ -39,6 +39,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     var isApplying by mutableStateOf(false)
         private set
+    var applyingAll by mutableStateOf(false)
+        private set
     var isRefreshingIms by mutableStateOf(false)
         private set
     var isAuthorized by mutableStateOf(VolteSettings.isAdbPaired(application))
@@ -140,9 +142,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (isBusy) return
 
         isApplying = true
+        applyingAll = slot == null
         scope.launch {
             val result = runInstrument(app, port, clear, slot)
             isApplying = false
+            applyingAll = false
             result.fold(
                 onSuccess = {
                     isAuthorized = true
