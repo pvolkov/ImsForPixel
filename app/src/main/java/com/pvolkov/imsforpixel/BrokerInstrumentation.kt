@@ -272,7 +272,6 @@ class BrokerInstrumentation : Instrumentation() {
                 }
             } else {
                 val showLtePlus = VolteSettings.showLtePlus(sharedPrefs)
-                val show4gIcon = VolteSettings.show4gIcon(sharedPrefs)
                 val showVowifiSpn = VolteSettings.showVowifiSpn(sharedPrefs)
                 val bundle = PersistableBundle()
                 bundle.putBoolean("carrier_volte_available_bool", true)
@@ -282,7 +281,6 @@ class BrokerInstrumentation : Instrumentation() {
                 bundle.putBoolean("carrier_volte_provisioned_bool", true)
                 bundle.putBoolean("carrier_volte_provisioning_required_bool", false)
                 bundle.putBoolean("hide_lte_plus_data_icon_bool", !showLtePlus)
-                bundle.putBoolean("show_4g_for_lte_data_icon_bool", show4gIcon)
 
                 // VoNR (5G Calling) overrides
                 bundle.putBoolean("vonr_enabled_bool", true)

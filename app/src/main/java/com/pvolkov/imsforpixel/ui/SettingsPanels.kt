@@ -39,7 +39,6 @@ fun DisplaySettingsPanel() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(VolteSettings.PREFS_NAME, Context.MODE_PRIVATE) }
     var expanded by remember { mutableStateOf(false) }
-    var show4gIcon by remember { mutableStateOf(VolteSettings.show4gIcon(prefs)) }
     var showLtePlus by remember { mutableStateOf(VolteSettings.showLtePlus(prefs)) }
     var showVowifiSpn by remember { mutableStateOf(VolteSettings.showVowifiSpn(prefs)) }
 
@@ -62,10 +61,6 @@ fun DisplaySettingsPanel() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-        ToggleRow(stringResource(R.string.show_4g_icon_title), stringResource(R.string.show_4g_icon_desc), show4gIcon) {
-            show4gIcon = it
-            persist(VolteSettings.KEY_SHOW_4G_ICON, it)
-        }
         ToggleRow(stringResource(R.string.show_lte_plus_title), stringResource(R.string.show_lte_plus_desc), showLtePlus) {
             showLtePlus = it
             persist(VolteSettings.KEY_SHOW_LTE_PLUS, it)

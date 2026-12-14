@@ -117,7 +117,7 @@ Pairing is a one-time setup. After a successful **Применить**, Android 
 1. Open **IMS for Pixel**.
 2. Tap **Настроить беспроводную отладку** if Wireless Debugging is not on this session.
 3. When the pairing notification appears, enter the **6-digit pairing code** from Wireless Debugging settings.
-4. Optionally set display icons (4G / LTE+ / VoWiFi label).
+4. Optionally set display icons (LTE+ / VoWiFi label).
 5. Tap **Применить**. Wait up to ~30 seconds. A notification confirms per-slot IMS registration. Day-to-day VoLTE / Wi-Fi calling switches stay in Android settings.
 
 ---
