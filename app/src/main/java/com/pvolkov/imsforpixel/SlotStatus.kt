@@ -1,7 +1,9 @@
 package com.pvolkov.imsforpixel
 
 import android.content.Context
+import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
 import android.telephony.CarrierConfigManager
 import android.telephony.SubscriptionManager
 
@@ -56,6 +58,15 @@ object SlotStatus {
     )
 
     fun bootTimeMillis(): Long = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+
+    fun currentBootCount(context: Context): Int? {
+        return try {
+            val count = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            count.takeIf { it >= 0 }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun isConfigApplied(context: Context, slotIndex: Int): Boolean {
         val fileApplied = readFlag(context, configFileName(slotIndex))
@@ -154,6 +165,7 @@ object SlotStatus {
             fileLastModified = if (file.exists()) file.lastModified() else null,
             content = content,
             bootTimeMillis = bootTimeMillis(),
+            currentBootCount = currentBootCount(context),
         )
     }
 
@@ -187,6 +199,7 @@ object SlotStatus {
             fileLastModified = if (file.exists()) file.lastModified() else null,
             content = content,
             bootTimeMillis = bootTimeMillis(),
+            currentBootCount = currentBootCount(context),
         )
     }
 
@@ -196,10 +209,8 @@ object SlotStatus {
             false -> "false"
             null -> "unknown"
         }
-        try {
-            java.io.File(context.filesDir, wfcUserFileName(slotIndex)).writeText(body)
-        } catch (_: Exception) {
-        }
+        val payload = SlotStatusLogic.formatWithBootCount(body, currentBootCount(context))
+        writeTextAtomic(context.filesDir, wfcUserFileName(slotIndex), payload)
     }
 
     fun writeImsStatus(context: Context, slotIndex: Int, registered: Boolean, transport: ImsTransport) {
@@ -210,10 +221,8 @@ object SlotStatus {
         } else {
             "true|${transport.token()}"
         }
-        try {
-            java.io.File(context.filesDir, imsFileName(slotIndex)).writeText(body)
-        } catch (_: Exception) {
-        }
+        val payload = SlotStatusLogic.formatWithBootCount(body, currentBootCount(context))
+        writeTextAtomic(context.filesDir, imsFileName(slotIndex), payload)
     }
 
     fun applyError(context: Context, slotIndex: Int): String? {
@@ -233,7 +242,7 @@ object SlotStatus {
             if (message.isNullOrBlank()) {
                 file.delete()
             } else {
-                file.writeText(message.trim().take(400))
+                writeTextAtomic(context.filesDir, applyErrorFileName(slotIndex), message.trim().take(400))
             }
         } catch (_: Exception) {
         }
@@ -248,9 +257,20 @@ object SlotStatus {
     }
 
     private fun writeFlag(context: Context, fileName: String, value: Boolean) {
+        writeTextAtomic(context.filesDir, fileName, value.toString())
+    }
+
+    internal fun writeTextAtomic(dir: java.io.File, fileName: String, content: String) {
+        val target = java.io.File(dir, fileName)
+        val tmp = java.io.File(dir, "$fileName.tmp.${Process.myPid()}.${Thread.currentThread().id}")
         try {
-            java.io.File(context.filesDir, fileName).writeText(value.toString())
+            tmp.writeText(content)
+            if (!tmp.renameTo(target)) {
+                target.writeText(content)
+                tmp.delete()
+            }
         } catch (_: Exception) {
+            runCatching { tmp.delete() }
         }
     }
 

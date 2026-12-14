@@ -144,4 +144,52 @@ class SlotStatusLogicTest {
         )
         assertTrue(applied)
     }
+
+    @Test
+    fun imsFreshByBootCountEvenIfClockShiftedBackwards() {
+        val content = SlotStatusLogic.formatWithBootCount("true|wifi", bootCount = 12)
+        val reading = SlotStatusLogic.readIms(
+            fileLastModified = 500L, // older than bootTimeMillis due to NTP shift
+            content = content,
+            bootTimeMillis = 10_000L,
+            currentBootCount = 12,
+        )
+        assertEquals(SlotStatus.ImsState.Registered, reading.state)
+        assertEquals(SlotStatus.ImsTransport.Wifi, reading.transport)
+    }
+
+    @Test
+    fun imsUnknownWhenBootCountChanged() {
+        val content = SlotStatusLogic.formatWithBootCount("true|lte", bootCount = 12)
+        val reading = SlotStatusLogic.readIms(
+            fileLastModified = 20_000L,
+            content = content,
+            bootTimeMillis = 10_000L,
+            currentBootCount = 13,
+        )
+        assertEquals(SlotStatus.ImsState.Unknown, reading.state)
+    }
+
+    @Test
+    fun wfcUserSettingRespectsBootCount() {
+        val content = SlotStatusLogic.formatWithBootCount("true", bootCount = 5)
+        assertEquals(
+            SlotStatus.UserSetting.On,
+            SlotStatusLogic.readUserSetting(
+                fileLastModified = 100L,
+                content = content,
+                bootTimeMillis = 10_000L,
+                currentBootCount = 5,
+            ),
+        )
+        assertEquals(
+            SlotStatus.UserSetting.Unknown,
+            SlotStatusLogic.readUserSetting(
+                fileLastModified = 20_000L,
+                content = content,
+                bootTimeMillis = 10_000L,
+                currentBootCount = 6,
+            ),
+        )
+    }
 }

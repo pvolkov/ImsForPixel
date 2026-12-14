@@ -9,8 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.flyfishxu.kadb.Kadb
+import com.pvolkov.imsforpixel.ui.SlotCard
+import com.pvolkov.imsforpixel.ui.loadSlotCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -21,11 +24,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var selectedSimSlot by mutableStateOf(0)
+    var visibleSlots by mutableStateOf<List<Int>>(emptyList())
+        private set
+    var slotCards by mutableStateOf<Map<Int, SlotCard>>(emptyMap())
+        private set
     var portInput by mutableStateOf(VolteSettings.getLastAdbPort(application)?.toString() ?: "")
         private set
     var portLiveThisSession by mutableStateOf(false)
         private set
     private var portEnteredManually = false
+    private var reloadJob: Job? = null
 
     var isApplying by mutableStateOf(false)
         private set
@@ -42,8 +50,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isBusy: Boolean
         get() = isApplying || isRefreshingIms
 
+    init {
+        reloadSlotState()
+    }
+
     fun triggerRecheck() {
         recheckSignal.value = System.currentTimeMillis()
+        reloadSlotState()
+    }
+
+    private fun reloadSlotState() {
+        reloadJob?.cancel()
+        val app = getApplication<Application>()
+        reloadJob = scope.launch {
+            val (slots, cards) = withContext(Dispatchers.IO) {
+                val present = SlotStatus.presentSlots(app)
+                val loaded = present.associateWith { slot -> loadSlotCard(app, slot) }
+                present to loaded
+            }
+            visibleSlots = slots
+            slotCards = cards
+            if (slots.isNotEmpty() && selectedSimSlot !in slots) {
+                selectedSimSlot = slots.first()
+            }
+        }
     }
 
     fun refreshAuthStatus() {

@@ -5,8 +5,10 @@ import android.content.Intent
 import android.provider.Settings
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import java.util.concurrent.ConcurrentHashMap
 
 object CarrierInfo {
+    private val cachedNames = ConcurrentHashMap<Int, String>()
 
     fun getCarrierNameForSlot(context: Context, slotIndex: Int): String? {
         liveOperatorName(context, slotIndex)?.let { live ->
@@ -56,10 +58,9 @@ object CarrierInfo {
     fun cacheCarrierName(context: Context, slotIndex: Int, name: String?) {
         val trimmed = sanitizeOperatorName(name?.trim().orEmpty())
         if (trimmed.isEmpty()) return
-        try {
-            java.io.File(context.filesDir, "carrier_name_$slotIndex.txt").writeText(trimmed)
-        } catch (_: Exception) {
-        }
+        if (cachedNames[slotIndex] == trimmed) return
+        cachedNames[slotIndex] = trimmed
+        SlotStatus.writeTextAtomic(context.filesDir, "carrier_name_$slotIndex.txt", trimmed)
     }
 
     private fun liveOperatorName(context: Context, slotIndex: Int): String? {
@@ -79,11 +80,12 @@ object CarrierInfo {
     }
 
     private fun readCachedName(context: Context, slotIndex: Int): String? {
+        cachedNames[slotIndex]?.let { return it }
         return try {
             val name = sanitizeOperatorName(
                 java.io.File(context.filesDir, "carrier_name_$slotIndex.txt").readText(),
             )
-            name.ifEmpty { null }
+            name.ifEmpty { null }?.also { cachedNames[slotIndex] = it }
         } catch (_: Exception) {
             null
         }

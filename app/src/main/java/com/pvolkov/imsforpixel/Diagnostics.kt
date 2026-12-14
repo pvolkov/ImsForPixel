@@ -24,12 +24,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class DiagnosticItem(
     val label: String,
@@ -147,6 +150,10 @@ object DiagnosticsCollector {
         adbPort: String,
     ): String {
         val items = collect(context, isWifiConnected, isAdbAuthorized, adbPort)
+        return formatReport(items)
+    }
+
+    fun formatReport(items: List<DiagnosticItem>): String {
         return buildString {
             appendLine("IMS for Pixel — diagnostic report")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
@@ -176,8 +183,16 @@ fun DiagnosticsPanel(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val items = remember(isWifiConnected, isAdbAuthorized, adbPort, refreshKey) {
-        DiagnosticsCollector.collect(context, isWifiConnected, isAdbAuthorized, adbPort)
+    val items by produceState<List<DiagnosticItem>>(
+        initialValue = emptyList(),
+        isWifiConnected,
+        isAdbAuthorized,
+        adbPort,
+        refreshKey,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            DiagnosticsCollector.collect(context, isWifiConnected, isAdbAuthorized, adbPort)
+        }
     }
     val scrollState = rememberScrollState()
 
@@ -206,16 +221,12 @@ fun DiagnosticsPanel(
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(
             onClick = {
-                val report = DiagnosticsCollector.buildReport(
-                    context,
-                    isWifiConnected,
-                    isAdbAuthorized,
-                    adbPort,
-                )
+                val report = DiagnosticsCollector.formatReport(items)
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("IMS diagnostic report", report))
                 Toast.makeText(context, context.getString(R.string.diag_copied), Toast.LENGTH_SHORT).show()
             },
+            enabled = items.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.diag_copy_report))

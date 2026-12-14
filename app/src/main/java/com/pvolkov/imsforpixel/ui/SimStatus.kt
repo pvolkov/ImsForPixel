@@ -24,12 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -47,24 +41,14 @@ import com.pvolkov.imsforpixel.ui.components.StatusTone
 
 @Composable
 fun SimStatusOverview(
-    recheckSignal: MutableState<Long>,
     visibleSlots: List<Int>,
+    slotCards: Map<Int, SlotCard>,
     selectedSlot: Int,
     onSlotSelected: (Int) -> Unit,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
-    var slot0 by remember { mutableStateOf(loadSlotCard(context, 0)) }
-    var slot1 by remember { mutableStateOf(loadSlotCard(context, 1)) }
-
-    val signalValue = recheckSignal.value
-    LaunchedEffect(signalValue) {
-        slot0 = loadSlotCard(context, 0)
-        slot1 = loadSlotCard(context, 1)
-    }
-
-    fun cardOf(slot: Int) = if (slot == 0) slot0 else slot1
 
     fun openSimSettings(slot: Int) {
         val opened = CarrierInfo.openMobileNetworkSettings(context, slot)
@@ -110,9 +94,9 @@ fun SimStatusOverview(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            if (visibleSlots.size <= 1) {
-                val slot = visibleSlots.firstOrNull() ?: 0
-                val card = cardOf(slot)
+            val loadedSlots = visibleSlots.mapNotNull { slot -> slotCards[slot]?.let { slot to it } }
+            if (loadedSlots.size == 1) {
+                val (slot, card) = loadedSlots[0]
                 SimStatusTile(
                     modifier = Modifier.fillMaxWidth(),
                     title = card.carrier,
@@ -123,13 +107,12 @@ fun SimStatusOverview(
                     applyError = card.error,
                     onOpenSettings = { openSimSettings(slot) },
                 )
-            } else {
+            } else if (loadedSlots.size > 1) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    visibleSlots.forEach { slot ->
-                        val card = cardOf(slot)
+                    loadedSlots.forEach { (slot, card) ->
                         SimStatusTile(
                             modifier = Modifier.weight(1f),
                             title = card.carrier,
@@ -146,7 +129,7 @@ fun SimStatusOverview(
                 }
             }
 
-            if (visibleSlots.any { cardOf(it).needsReapply }) {
+            if (loadedSlots.any { (_, card) -> card.needsReapply }) {
                 Text(
                     text = stringResource(R.string.reapply_needed),
                     style = MaterialTheme.typography.bodySmall,
@@ -155,7 +138,7 @@ fun SimStatusOverview(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            val visibleIms = visibleSlots.map { cardOf(it).imsState }
+            val visibleIms = loadedSlots.map { (_, card) -> card.imsState }
             val anyUnknown = visibleIms.any { it == SlotStatus.ImsState.Unknown }
             val registeredCount = visibleIms.count { it == SlotStatus.ImsState.Registered }
             if (anyUnknown) {
@@ -165,7 +148,7 @@ fun SimStatusOverview(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (visibleSlots.size > 1 && registeredCount == 1) {
+            } else if (loadedSlots.size > 1 && registeredCount == 1) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.sim_status_dual_sim_hint),
@@ -177,7 +160,7 @@ fun SimStatusOverview(
     }
 }
 
-private data class SlotCard(
+data class SlotCard(
     val carrier: String,
     val imsState: SlotStatus.ImsState,
     val imsLabel: String,
@@ -188,7 +171,7 @@ private data class SlotCard(
     val needsReapply: Boolean,
 )
 
-private fun loadSlotCard(context: Context, slot: Int): SlotCard {
+fun loadSlotCard(context: Context, slot: Int): SlotCard {
     val state = SlotStatus.imsState(context, slot)
     return SlotCard(
         carrier = CarrierInfo.getCarrierLabel(context, slot),

@@ -47,7 +47,7 @@ fun DisplaySettingsPanel() {
             .putBoolean(key, value)
             .putBoolean("clear_slot_0", false)
             .putBoolean("clear_slot_1", false)
-            .commit()
+            .apply()
     }
 
     SettingsSectionCard(

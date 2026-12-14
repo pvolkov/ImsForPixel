@@ -35,24 +35,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.pvolkov.imsforpixel.CarrierInfo
 import com.pvolkov.imsforpixel.DiagnosticsPanel
 import com.pvolkov.imsforpixel.MainViewModel
 import com.pvolkov.imsforpixel.PairingSession
 import com.pvolkov.imsforpixel.R
-import com.pvolkov.imsforpixel.SlotStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
-    val context = LocalContext.current
     val isWifiConnected = remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -101,14 +97,7 @@ fun MainScreen(viewModel: MainViewModel) {
         keepDiscovering = !viewModel.isAuthorized,
     )
 
-    val visibleSlots = remember(viewModel.recheckSignal.value) {
-        SlotStatus.presentSlots(context)
-    }
-    LaunchedEffect(visibleSlots) {
-        if (visibleSlots.isNotEmpty() && viewModel.selectedSimSlot !in visibleSlots) {
-            viewModel.selectedSimSlot = visibleSlots.first()
-        }
-    }
+    val visibleSlots = viewModel.visibleSlots
     val dualSim = visibleSlots.size > 1
     val hasAdbReady = viewModel.isAuthorized && viewModel.portInput.isNotEmpty() && viewModel.portLiveThisSession
 
@@ -154,9 +143,8 @@ fun MainScreen(viewModel: MainViewModel) {
         }
     }
 
-    val selectedLabel = remember(viewModel.selectedSimSlot, viewModel.recheckSignal.value) {
-        CarrierInfo.getCarrierLabel(context, viewModel.selectedSimSlot)
-    }
+    val selectedLabel = viewModel.slotCards[viewModel.selectedSimSlot]?.carrier
+        ?: stringResource(R.string.sim_slot_fallback, viewModel.selectedSimSlot + 1)
     val setupReady = isWifiConnected.value && hasAdbReady
 
     Scaffold(
@@ -230,8 +218,8 @@ fun MainScreen(viewModel: MainViewModel) {
         ) {
             item {
                 SimStatusOverview(
-                    recheckSignal = viewModel.recheckSignal,
                     visibleSlots = visibleSlots,
+                    slotCards = viewModel.slotCards,
                     selectedSlot = viewModel.selectedSimSlot,
                     onSlotSelected = { viewModel.selectedSimSlot = it },
                     isRefreshing = viewModel.isRefreshingIms,
