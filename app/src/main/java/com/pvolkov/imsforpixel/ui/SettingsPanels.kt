@@ -142,7 +142,7 @@ fun SettingsSectionCard(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -153,7 +153,7 @@ fun SettingsSectionCard(
                             Modifier
                         },
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -179,7 +179,7 @@ fun SettingsSectionCard(
                 enter = expandVertically(),
                 exit = shrinkVertically(),
             ) {
-                Column {
+                Column(modifier = Modifier.padding(bottom = 8.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     content()
                 }
