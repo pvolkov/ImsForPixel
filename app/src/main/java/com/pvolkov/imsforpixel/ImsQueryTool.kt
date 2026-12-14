@@ -9,7 +9,7 @@ object ImsQueryTool {
             val serviceManagerClass = Class.forName("android.os.ServiceManager")
             val getServiceMethod = serviceManagerClass.getMethod("getService", String::class.java)
 
-            val isubBinder = getServiceMethod.invoke(null, "isub") as IBinder
+            val isubBinder = getServiceMethod.invoke(null, "isub") as? IBinder ?: return
             val isubStubClass = Class.forName("com.android.internal.telephony.ISub\$Stub")
             val isubAsInterface = isubStubClass.getMethod("asInterface", IBinder::class.java)
             val isubService = isubAsInterface.invoke(null, isubBinder)
@@ -19,7 +19,7 @@ object ImsQueryTool {
             getSubIdMethod.isAccessible = true
 
             for (slot in 0..1) {
-                val subId = getSubIdMethod.invoke(isubService, slot) as? Int ?: -1
+                val subId = extractSubId(getSubIdMethod.invoke(isubService, slot))
                 if (subId != -1) {
                     val status = ImsRegistration.status(subId)
                     val wfc = when (ImsRegistration.wifiCallingEnabled(subId)) {
@@ -35,5 +35,11 @@ object ImsQueryTool {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    internal fun extractSubId(raw: Any?): Int = when (raw) {
+        is Int -> raw
+        is IntArray -> raw.firstOrNull() ?: -1
+        else -> -1
     }
 }

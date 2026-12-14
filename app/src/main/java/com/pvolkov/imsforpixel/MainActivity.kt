@@ -15,9 +15,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.flyfishxu.kadb.Kadb
 import com.pvolkov.imsforpixel.adb.AdbDiscovery
@@ -29,6 +29,9 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
+    private val viewModel: MainViewModel by lazy {
+        ViewModelProvider(this)[MainViewModel::class.java]
+    }
     private var pairingReceiver: BroadcastReceiver? = null
     private var pendingPairingNotification = false
 
@@ -59,8 +62,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ImsForPixelTheme {
-                val recheckSignal = remember { mutableStateOf(System.currentTimeMillis()) }
-                MainScreen(recheckSignal = recheckSignal)
+                MainScreen(viewModel = viewModel)
             }
         }
     }
@@ -104,11 +106,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(pairingReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(pairingReceiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            this,
+            pairingReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     private fun showPairingNotification() {
@@ -192,7 +195,8 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
             }
         }
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.cancel(AppNotifications.PAIRING_ID)
+        if (!isChangingConfigurations) {
+            getSystemService(NotificationManager::class.java)?.cancel(AppNotifications.PAIRING_ID)
+        }
     }
 }

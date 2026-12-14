@@ -157,14 +157,16 @@ class BrokerInstrumentation : Instrumentation() {
                             Log.d(TAG, "Successfully connected UiAutomation")
                             break
                         }
+                        Log.w(TAG, "getUiAutomation() returned null, retries left: ${retries - 1}")
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to connect UiAutomation, retries left: ${retries - 1}", e)
-                        retries--
-                        if (retries > 0) {
-                            try { Thread.sleep(500) } catch (ignored: Exception) {}
-                        } else {
+                        if (retries == 1) {
                             throw e
                         }
+                    }
+                    retries--
+                    if (retries > 0) {
+                        try { Thread.sleep(500) } catch (ignored: Exception) {}
                     }
                 }
 
@@ -366,6 +368,7 @@ class BrokerInstrumentation : Instrumentation() {
         val totalPolls = 30
         while (pollsLeft > 0) {
             var allRegistered = true
+            var anyRegistered = false
             for (subInfo in processedSubscriptions) {
                 val subId = subInfo.subscriptionId
                 val slotIndex = subInfo.simSlotIndex
@@ -380,16 +383,18 @@ class BrokerInstrumentation : Instrumentation() {
                     ImsRegistration.wifiCallingEnabled(subId),
                 )
 
-                if (!isImsRegistered) {
+                if (isImsRegistered) {
+                    anyRegistered = true
+                } else {
                     allRegistered = false
                 }
             }
 
             val secondsElapsed = totalPolls - pollsLeft
             if (hasClearArg && clearArg) {
-                // When clearing/restoring, wait until it's unregistered
-                if (!allRegistered) {
-                    Log.d(TAG, "IMS successfully unregistered. Stopping poll.")
+                // When clearing/restoring, wait until all processed slots are unregistered
+                if (!anyRegistered) {
+                    Log.d(TAG, "IMS successfully unregistered for all processed slots. Stopping poll.")
                     break
                 }
             } else {

@@ -15,12 +15,12 @@ object AdbImsQuery {
                 if (pathRes.exitCode != 0) {
                     return Result.failure(Exception(pathRes.output.ifBlank { "pm path failed" }))
                 }
-                val path = pathRes.output.trim().substringAfter("package:")
+                val path = parsePackageClasspath(pathRes.output)
                 if (path.isEmpty()) {
                     return Result.failure(Exception("package path is empty"))
                 }
                 val queryRes = kadb.shell(
-                    "export CLASSPATH=$path; app_process /system/bin ${appId}.ImsQueryTool",
+                    "export CLASSPATH='$path'; app_process /system/bin ${appId}.ImsQueryTool",
                 )
                 if (queryRes.exitCode != 0) {
                     return Result.failure(Exception(queryRes.output.ifBlank { "IMS query failed" }))
@@ -55,5 +55,15 @@ object AdbImsQuery {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    internal fun parsePackageClasspath(pmPathOutput: String): String {
+        return pmPathOutput
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("package:") }
+            .map { it.removePrefix("package:").trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(":")
     }
 }

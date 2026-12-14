@@ -57,6 +57,7 @@ import com.pvolkov.imsforpixel.ui.components.StatusTone
 @Composable
 fun WirelessDebugEffects(
     onPortDiscovered: (Int) -> Unit,
+    onPortLost: () -> Unit,
     isWifiConnected: MutableState<Boolean>,
     isForeground: Boolean,
     keepDiscovering: Boolean,
@@ -64,32 +65,55 @@ fun WirelessDebugEffects(
     val context = LocalContext.current
 
     DisposableEffect(Unit) {
-        val connectivityManager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val connectivityManager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        val activeWifiNetworks = java.util.Collections.synchronizedSet(mutableSetOf<android.net.Network>())
+
+        fun postWifiState() {
+            val connected = activeWifiNetworks.isNotEmpty()
+            mainHandler.post { isWifiConnected.value = connected }
+        }
+
         val callback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
-                val caps = connectivityManager.getNetworkCapabilities(network)
-                isWifiConnected.value = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+                val caps = connectivityManager?.getNetworkCapabilities(network)
+                if (caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                    activeWifiNetworks.add(network)
+                    postWifiState()
+                }
             }
+
             override fun onLost(network: android.net.Network) {
-                isWifiConnected.value = false
+                activeWifiNetworks.remove(network)
+                postWifiState()
             }
-            override fun onCapabilitiesChanged(network: android.net.Network, networkCapabilities: android.net.NetworkCapabilities) {
-                isWifiConnected.value = networkCapabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: android.net.NetworkCapabilities,
+            ) {
+                if (networkCapabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                    activeWifiNetworks.add(network)
+                } else {
+                    activeWifiNetworks.remove(network)
+                }
+                postWifiState()
             }
         }
         val request = android.net.NetworkRequest.Builder()
             .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
             .build()
         try {
-            connectivityManager.registerNetworkCallback(request, callback)
+            connectivityManager?.registerNetworkCallback(request, callback)
         } catch (_: Exception) {}
 
         isWifiConnected.value = ConnectivityMonitor(context).isWifiConnected()
 
         onDispose {
             try {
-                connectivityManager.unregisterNetworkCallback(callback)
+                connectivityManager?.unregisterNetworkCallback(callback)
             } catch (_: Exception) {}
+            activeWifiNetworks.clear()
         }
     }
 
@@ -98,7 +122,9 @@ fun WirelessDebugEffects(
         AdbDiscovery(context).discover().collect { endpoint ->
             when (endpoint) {
                 is AdbEndpoint.Connect -> onPortDiscovered(endpoint.port)
+                AdbEndpoint.ConnectLost -> onPortLost()
                 is AdbEndpoint.Pairing -> PairingSession.pairingPort = endpoint.port
+                AdbEndpoint.PairingLost -> PairingSession.pairingPort = null
             }
         }
     }
@@ -326,6 +352,7 @@ fun WirelessDebugSetupPanel(
 fun ApplyBottomBar(
     hasAdbReady: Boolean,
     isApplying: Boolean,
+    isBusy: Boolean = isApplying,
     dualSim: Boolean,
     selectedLabel: String,
     onSetup: () -> Unit,
@@ -360,7 +387,7 @@ fun ApplyBottomBar(
                 ) {
                     Button(
                         onClick = onApplySlot,
-                        enabled = !isApplying,
+                        enabled = !isBusy,
                         modifier = Modifier.weight(1f),
                     ) {
                         if (isApplying) {
@@ -379,7 +406,7 @@ fun ApplyBottomBar(
                     }
                     OutlinedButton(
                         onClick = onApplyAll,
-                        enabled = !isApplying,
+                        enabled = !isBusy,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
@@ -392,7 +419,7 @@ fun ApplyBottomBar(
             } else {
                 Button(
                     onClick = onApplySlot,
-                    enabled = !isApplying,
+                    enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (isApplying) {
